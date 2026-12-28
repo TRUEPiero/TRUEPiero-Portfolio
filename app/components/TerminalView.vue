@@ -2,13 +2,19 @@
 import { apps, type AppId } from '~/data/apps'
 import { profile } from '~/data/profile'
 import { endpoints, type Endpoint } from '~/data/endpoints'
-import { services, setService, sendRequest, type Service } from '~/utils/simulator'
+import { services, type Service } from '~/devlab/nodes'
+import { useLab } from '~/devlab/session'
 
-const { open, simulation, message } = useDesktop()
+const { open, message } = useDesktop()
+const lab = useLab()
 const command = ref('')
-const output = ref('DevOS / shell · help — список команд')
+const output = ref('PieroOS / shell · help — список команд')
 const input = ref<HTMLInputElement>()
 const history: string[] = []
+const pending = new Set<() => void>()
+onUnmounted(() => {
+  for (const stop of pending) stop()
+})
 let cursor = 0
 let inProjects = false
 const homeFiles: Record<string, unknown> = {
@@ -56,18 +62,29 @@ function run(line: string): string {
       return apps[arg as AppId].title
     case 'curl': {
       const key = arg.replace(/^\/api\//, '')
-      return Object.hasOwn(endpoints, key)
-        ? sendRequest(simulation.value, key as Endpoint)
-        : '404 Not Found'
+      if (!Object.hasOwn(endpoints, key)) return '404 Not Found'
+      const request = lab.send(key as Endpoint)
+      const generation = lab.generation.value
+      const stop = watch(lab.state, () => {
+        const cancelled = generation !== lab.generation.value
+        if (!cancelled && !request.response) return
+        stop()
+        pending.delete(stop)
+        output.value +=
+          '\n#' + request.id + ' ' + (cancelled ? 'Симуляция изменена' : request.response) + '\n'
+        nextTick(() => input.value?.scrollIntoView({ block: 'nearest' }))
+      })
+      pending.add(stop)
+      return '#' + request.id + (lab.paused.value ? ' Пауза · продолжи в DevLab' : ' В пути…')
     }
     case 'status':
       return (Object.keys(services) as Service[])
-        .map((id) => id + (simulation.value.offline.includes(id) ? ' OFF' : ' ON'))
+        .map((id) => id + (lab.state.value.node(id).online ? ' ON' : ' OFF'))
         .join('\n')
     case 'service':
       if (!Object.hasOwn(services, arg) || !['stop', 'start'].includes(action ?? ''))
         return 'Пример: service redis stop'
-      message.value = setService(simulation.value, arg as Service, action === 'start')
+      message.value = lab.service(arg as Service, action === 'start')
       return message.value
     default:
       return 'Неизвестная команда · help'

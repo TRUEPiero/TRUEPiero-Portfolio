@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { apps, type AppId } from '~/data/apps'
-import { advanceSecond, calculateMetrics } from '~/utils/simulator'
+import { createLab, labKey } from '~/devlab/session'
 import { drawLandscape } from '~/utils/landscape'
 import ProfileIntro from '~/components/ProfileIntro.vue'
 import ProjectList from '~/components/ProjectList.vue'
-import DevLab from '~/components/DevLab.vue'
+import LabWindow from '~/components/LabWindow.vue'
 import TerminalView from '~/components/TerminalView.vue'
 import SystemMonitor from '~/components/SystemMonitor.vue'
 import ResumeView from '~/components/ResumeView.vue'
@@ -14,7 +14,7 @@ import DesktopSettings from '~/components/DesktopSettings.vue'
 const views = {
   home: ProfileIntro,
   projects: ProjectList,
-  lab: DevLab,
+  lab: LabWindow,
   terminal: TerminalView,
   monitor: SystemMonitor,
   resume: ResumeView,
@@ -22,8 +22,10 @@ const views = {
   settings: DesktopSettings,
 }
 const shortcuts: AppId[] = ['projects', 'lab', 'terminal', 'resume']
-const { windows, classic, light, blue, simulation, message, open } = useDesktop()
-const rate = computed(() => calculateMetrics(simulation.value).rate)
+const { windows, classic, light, blue, message, open } = useDesktop()
+const lab = createLab()
+provide(labKey, lab)
+const rate = computed(() => lab.state.value.metrics.rate)
 const clock = ref('')
 const wallpaper = ref<HTMLCanvasElement>()
 const dialog = ref<HTMLDialogElement>()
@@ -73,7 +75,6 @@ onMounted(() => {
   draw()
   updateClock()
   timer = setInterval(() => {
-    advanceSecond(simulation.value)
     updateClock()
   }, 1000)
   window.addEventListener('resize', draw)

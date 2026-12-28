@@ -1,20 +1,26 @@
 <script setup lang="ts">
-import { calculateMetrics } from '~/utils/simulator'
-const { simulation, open } = useDesktop()
+import { useLab } from '~/devlab/session'
+const { state: simulation } = useLab()
+const { open } = useDesktop()
 const stats = computed(() => {
   const state = simulation.value
-  const metrics = calculateMetrics(state)
+  const metrics = state.metrics
   return {
     Поток: metrics.rate + ' rps',
     Задержка: metrics.latency + ' ms',
     'Запросы к БД': metrics.databaseRate + '/с',
     Ошибки: metrics.errors + '/с',
-    Очередь: Math.floor(state.queue),
-    'Записи в кеше': Object.keys(state.expiresAt).length,
+    'Очередь Worker': state.node('worker').waiting.length,
+    'Записи в кеше': state.cache.size,
+    'Ответов всего': state.completed,
+    'Ошибок всего': state.failed,
+    'Задач выполнено': state.jobsDone,
   }
 })
 const points = computed(() =>
-  simulation.value.history.map((rate, index) => [index * 10, 82 - rate * 0.16].join(',')).join(' '),
+  simulation.value.history
+    .map((rate, index) => [index * 10, 82 - Math.min(80, rate)].join(','))
+    .join(' '),
 )
 </script>
 <template>
@@ -29,7 +35,7 @@ const points = computed(() =>
     <svg viewBox="0 0 600 85" width="100%">
       <polyline fill="none" stroke="var(--mint)" stroke-width="3" :points="points" />
     </svg>
-    <p>Запросы в секунду за последнюю минуту. Расчётная модель, без сетевых запросов.</p>
+    <p>Ответы клиента за секунду. График показывает последнюю минуту виртуального времени.</p>
     <button @click="open('lab')">Настроить нагрузку →</button>
   </div>
 </template>

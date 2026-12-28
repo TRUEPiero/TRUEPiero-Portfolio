@@ -51,10 +51,10 @@
       url: 'https://github.com/TRUEPiero/Holydays-Effect',
     },
     {
-      name: 'Infrastructure Lab',
+      name: 'DevLab',
       stack: 'TypeScript · Vue · SVG',
       description:
-        'Модель веб-сервиса с двумя узлами API, кешем и очередью. Можно менять нагрузку и отключать компоненты.',
+        'Симулятор веб-сервиса. Проследи путь запроса, отключи базу данных в пути и посмотри, когда кеш спасёт запрос от ошибки.',
       app: 'lab',
     },
     {

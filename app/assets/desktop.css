@@ -1,0 +1,518 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --bg: #141926;
+  --card: #202739;
+  --text: #f4f6fd;
+  --sub: #adb8d1;
+  --line: #ffffff1a;
+  --mint: #78ebce;
+  --accent: #ad9eff;
+}
+body {
+  margin: 0;
+  color: white;
+  background: #10152a;
+  font: 15px/1.5 system-ui;
+  overflow: hidden;
+}
+body.light {
+  --bg: #fafafa;
+  --card: #e9ecf4;
+  --text: #19253e;
+  --sub: #52607a;
+  --line: #19253e26;
+  --mint: #117960;
+  --accent: #6045cc;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+body.blue canvas {
+  filter: hue-rotate(302deg);
+}
+button,
+a,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 14px;
+  background: var(--card);
+  text-decoration: none;
+}
+button,
+a,
+select {
+  cursor: pointer;
+}
+button:hover,
+a:hover {
+  filter: brightness(1.17);
+  box-shadow: inset 0 0 0 1px #9996;
+}
+header,
+nav,
+.row,
+.title,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  height: 42px;
+  padding: 0 18px;
+  font-size: 13px;
+  background: #0a1028aa;
+  gap: 16px;
+}
+header button,
+aside button,
+nav button {
+  background: none;
+  padding: 4px;
+  color: white;
+}
+.space {
+  flex: 1;
+}
+kbd {
+  opacity: 0.6;
+}
+#pulse {
+  color: #8bf7dd;
+}
+aside {
+  position: absolute;
+  top: 68px;
+  left: 14px;
+  display: grid;
+  gap: 16px;
+}
+aside button {
+  font-size: 12px;
+  width: 92px;
+  text-shadow: 0 1px 5px #000;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 6px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #ffffff44, transparent 65%), var(--i);
+  box-shadow:
+    inset 0 1px 2px #fff8,
+    0 5px 13px #0003;
+  color: white;
+}
+.icon svg {
+  width: 63%;
+  height: 63%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+nav {
+  position: fixed;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #172036b8;
+  backdrop-filter: blur(20px);
+  padding: 7px 10px 3px;
+  border: 1px solid #fff3;
+  border-radius: 22px;
+  gap: 4px;
+  z-index: 5;
+}
+nav button {
+  transition: transform 0.18s;
+  position: relative;
+}
+nav button:hover {
+  transform: translateY(-8px) scale(1.1);
+  box-shadow: none;
+}
+nav button.open:after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 48%;
+  background: white;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+#windows {
+  position: absolute;
+  inset: 48px 0 98px;
+  pointer-events: none;
+  isolation: isolate;
+}
+section,
+dialog,
+#classic {
+  background: var(--bg);
+  color: var(--text);
+}
+section {
+  position: absolute;
+  width: min(760px, 82%);
+  height: min(454px, 100%);
+  min-width: min(360px, 100%);
+  min-height: min(260px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: auto;
+  border: 1px solid #ffffff36;
+  border-radius: 18px;
+  box-shadow: 0 28px 80px #04051b77;
+  resize: both;
+  overflow: hidden;
+  animation: enter 0.2s;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+section[data-id='lab'] {
+  width: min(960px, 92%);
+  height: min(660px, 100%);
+}
+section.full {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  resize: none;
+}
+.title {
+  background: var(--card);
+  height: 44px;
+  padding: 0 16px;
+  cursor: grab;
+  touch-action: none;
+  font-size: 13px;
+  justify-content: center;
+  position: relative;
+}
+.controls {
+  position: absolute;
+  left: 16px;
+  gap: 7px;
+}
+.controls button {
+  padding: 0;
+  width: 14px;
+  height: 14px;
+  background: #ff746f;
+  font: 12px monospace;
+  color: #0000;
+}
+.controls button:hover {
+  color: #222;
+}
+.controls button + button {
+  background: #ffbf58;
+}
+.controls button:last-child {
+  background: #53d590;
+}
+.content {
+  height: calc(100% - 44px);
+  overflow: auto;
+  padding: 24px;
+  scrollbar-width: thin;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  gap: 14px;
+}
+h1 {
+  font-size: clamp(34px, 4.2vw, 56px);
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+  margin: 13px 0 6px;
+}
+h2,
+h3 {
+  margin: 0 0 10px;
+  letter-spacing: -0.03em;
+}
+p {
+  color: var(--sub);
+  margin: 10px 0 20px;
+  line-height: 1.65;
+}
+small,
+.mono,
+pre,
+#cmd {
+  font:
+    13px/1.6 Consolas,
+    monospace;
+}
+small {
+  color: var(--mint);
+}
+.row {
+  flex-wrap: wrap;
+}
+.primary {
+  background: #bdaaff;
+  color: #19142a;
+  font-weight: 650;
+}
+.art {
+  width: 100%;
+  max-height: 265px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  gap: 12px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 17px;
+  overflow-wrap: anywhere;
+}
+.card button,
+.card a {
+  background: var(--bg);
+  display: inline-block;
+}
+.tag {
+  background: var(--card);
+  padding: 5px 11px;
+  border-radius: 7px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+#cmd {
+  outline: none;
+  flex: 1;
+  padding: 4px;
+  min-width: 100px;
+  background: none;
+}
+#classic {
+  position: fixed;
+  inset: 42px 0 0;
+  overflow: auto;
+  padding: 32px max(5%, (100vw - 1060px)/2);
+}
+#classic .hero {
+  height: auto;
+  padding: 35px 0;
+}
+#classic h2 {
+  margin-top: 30px;
+}
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: min(440px, 94%);
+}
+dialog::backdrop {
+  background: #0007;
+}
+dialog input,
+dialog button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 5px;
+}
+#toast {
+  position: fixed;
+  right: 18px;
+  top: 54px;
+  background: #28334d;
+  padding: 14px;
+  border-radius: 12px;
+  z-index: 8;
+}
+.diagram {
+  width: 100%;
+  display: block;
+  max-height: 282px;
+  margin: 14px auto;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/16px 16px;
+}
+.diagram g {
+  cursor: pointer;
+}
+.diagram g:hover rect {
+  stroke: var(--text);
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.grid pre {
+  max-height: 170px;
+  overflow: auto;
+}
+input[type='range'] {
+  accent-color: #9271ee;
+  padding: 0;
+  width: 100px;
+  vertical-align: middle;
+}
+@media (max-width: 760px) {
+  aside,
+  kbd,
+  #pulse {
+    display: none;
+  }
+  header {
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  section {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    resize: none;
+  }
+  #windows {
+    inset: 45px 5px 78px;
+  }
+  .hero,
+  .grid {
+    display: block;
+  }
+  .hero {
+    padding: 0;
+    height: auto;
+  }
+  .art {
+    height: 186px;
+    margin: 12px 0;
+  }
+  nav {
+    gap: 0;
+    bottom: 6px;
+    padding: 4px;
+  }
+  nav .icon {
+    width: min(9vw, 43px);
+    height: min(9vw, 43px);
+    border-radius: 10px;
+  }
+  .content {
+    padding: 15px;
+  }
+  .card {
+    margin-bottom: 8px;
+  }
+  .diagram {
+    max-height: none;
+  }
+  .scroll {
+    overflow: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  header,
+  #desk,
+  canvas,
+  button,
+  .art {
+    display: none !important;
+  }
+  #classic {
+    position: static;
+    display: block !important;
+    color: black;
+    background: white;
+    padding: 0;
+  }
+  body {
+    overflow: visible;
+  }
+  p,
+  small {
+    color: #333;
+  }
+  .card,
+  .tag,
+  .card a {
+    background: white;
+  }
+  .card {
+    break-inside: avoid;
+  }
+}
+#toast {
+  pointer-events: none;
+}
+section {
+  container-type: inline-size;
+}
+@container (max-width:570px) {
+  .hero,
+  .grid {
+    display: block;
+    height: auto;
+  }
+  .art {
+    height: 170px;
+  }
+  .diagram {
+    max-height: none;
+  }
+}
+@media (max-width: 760px) {
+  nav button {
+    padding: 3px;
+  }
+  .title {
+    font-size: 12px;
+  }
+  .controls {
+    left: 10px;
+  }
+  #toast {
+    top: auto;
+    bottom: 80px;
+  }
+}
+@media print {
+  #classic .hero {
+    display: block;
+  }
+  #classic .hero a {
+    display: none;
+  }
+}

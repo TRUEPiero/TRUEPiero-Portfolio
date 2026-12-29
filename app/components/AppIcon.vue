@@ -7,15 +7,21 @@ const props = defineProps<{ id: AppId; label?: boolean }>()
 
 const { open, windows } = useDesktop()
 const app = computed(() => apps[props.id])
+
+function launch(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLElement) {
+    open(props.id, event.currentTarget)
+  }
+}
 </script>
 
 <template>
   <button
     :class="{ open: windows.includes(id) }"
     :data-open="id"
-    :title="app.title"
+    :title="label || !windows.includes(id) ? app.title : undefined"
     :aria-label="app.title"
-    @click="open(id)"
+    @click="launch"
   >
     <span class="icon" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path :d="app.path" /></svg>

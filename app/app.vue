@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import AppIcon from '~/components/AppIcon.vue'
+import DesktopDock from '~/components/DesktopDock.vue'
 import AppWindow from '~/components/AppWindow.vue'
+import WindowPlacement from '~/components/WindowPlacement.vue'
+import ClassicView from '~/components/ClassicView.vue'
 import DesktopSettings from '~/components/DesktopSettings.vue'
+import DesktopShortcuts from '~/components/DesktopShortcuts.vue'
 import FileViewer from '~/components/FileViewer.vue'
 import LabWindow from '~/components/LabWindow.vue'
+import MobileSwitcher from '~/components/MobileSwitcher.vue'
 import ProfileIntro from '~/components/ProfileIntro.vue'
 import ProjectList from '~/components/ProjectList.vue'
-import ResumeView from '~/components/ResumeView.vue'
 import SystemMonitor from '~/components/SystemMonitor.vue'
 import TerminalView from '~/components/TerminalView.vue'
+import { useMobileViewport } from '~/composables/useMobileViewport'
+import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
 import { createLab, labKey } from '~/devlab/session'
+import { mobileQuery } from '~/utils/mobile-layout'
+import { reducedMotion, startMotion, stopAllMotion } from '~/utils/window-motion'
 import { readSetting, writeSetting } from '~/utils/window-settings'
 
 import type { Component } from 'vue'
@@ -18,7 +25,6 @@ import type { AppId } from '~/data/apps'
 
 const TOAST_DURATION_MS = 3200
 const CLOCK_INTERVAL_MS = 1000
-const SHORTCUTS: AppId[] = ['projects', 'lab', 'terminal', 'resume']
 const LAB_CONSUMERS: AppId[] = ['lab', 'monitor', 'terminal']
 const views = {
   home: ProfileIntro,
@@ -26,26 +32,44 @@ const views = {
   lab: LabWindow,
   terminal: TerminalView,
   monitor: SystemMonitor,
-  resume: ResumeView,
   files: FileViewer,
   settings: DesktopSettings,
 } satisfies Record<AppId, Component>
 
-const { windows, minimized, active, classic, light, blue, message, open, focusActive } =
-  useDesktop()
+const {
+  windows,
+  launches,
+  minimized,
+  leaving,
+  active,
+  classic,
+  light,
+  blue,
+  message,
+  open,
+  focusActive,
+} = useDesktop()
 const wallpaper = useWallpaper(classic)
 const isNarrow = ref(false)
+const viewport = useMobileViewport(isNarrow)
+const { offer } = usePlacement()
+const choosing = computed(() => !isNarrow.value && !classic.value && Boolean(offer.value))
 const clock = ref('')
+const switcher = ref<InstanceType<typeof MobileSwitcher>>()
 const dialog = ref<HTMLDialogElement>()
 const query = ref('')
 
 let mobileLayout: MediaQueryList
+let motionPreference: MediaQueryList
 let clockTimer: ReturnType<typeof setInterval>
 let toastTimer: ReturnType<typeof setTimeout>
 
 const isLabVisible = computed(() => {
   if (classic.value) {
     return false
+  }
+  if (isNarrow.value) {
+    return !!active.value && LAB_CONSUMERS.includes(active.value)
   }
   return LAB_CONSUMERS.some((id) => windows.value.includes(id) && !minimized.value.includes(id))
 })
@@ -75,6 +99,8 @@ function openSearch() {
   if (dialog.value?.open) {
     return
   }
+  // showModal запоминает текущий элемент для возврата фокуса.
+  switcher.value?.dismiss()
   query.value = ''
   dialog.value?.showModal()
 }
@@ -118,12 +144,19 @@ watch(message, (text) => {
 })
 
 onMounted(() => {
-  mobileLayout = window.matchMedia('(max-width: 760px)')
+  motionPreference = window.matchMedia(reducedMotion)
+  motionPreference.addEventListener('change', stopAllMotion)
+  window.addEventListener('resize', stopAllMotion)
+  watch(classic, stopAllMotion)
+  mobileLayout = window.matchMedia(mobileQuery)
   updateLayout()
   mobileLayout.addEventListener('change', updateLayout)
 
   // Прямые ссылки меняют стартовый экран, но не сохранённый режим просмотра.
   restorePreferences()
+  if (!classic.value && active.value === 'home') {
+    startMotion('home', 'open')
+  }
   watch(classic, (value) => writeSetting('view', value ? 'cv' : 'os'))
   watch(light, (value) => writeSetting('light', value ? '1' : '0'))
   watch(blue, (value) => writeSetting('blue', value ? '1' : '0'))
@@ -134,6 +167,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopAllMotion()
+  motionPreference.removeEventListener('change', stopAllMotion)
+  window.removeEventListener('resize', stopAllMotion)
   mobileLayout.removeEventListener('change', updateLayout)
   clearInterval(clockTimer)
   clearTimeout(toastTimer)
@@ -142,7 +178,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div>
+  <div :style="viewport">
     <canvas ref="wallpaper" aria-hidden="true" />
     <header>
       <button class="brand" @click="open('home')">
@@ -170,27 +206,25 @@ onUnmounted(() => {
       </button>
       <time>{{ clock }}</time>
     </header>
-    <main v-show="!classic" id="desk">
-      <aside>
-        <AppIcon v-for="id in SHORTCUTS" :id="id" :key="id" label />
-      </aside>
+    <main v-show="!classic" id="desk" :class="{ choosing }">
+      <DesktopShortcuts :inert="choosing" />
       <div id="windows">
-        <template v-for="(view, id) in views" :key="id">
+        <template v-for="(view, id) in views" :key="id + (launches[id] ?? 0)">
           <AppWindow
-            v-if="windows.includes(id)"
+            v-if="windows.includes(id) || leaving.includes(id)"
             :id="id"
             :narrow="isNarrow"
-            :inert="isNarrow && active !== id"
+            :inert="leaving.includes(id) || ((isNarrow || choosing) && active !== id)"
           >
             <component :is="view" />
           </AppWindow>
         </template>
+        <WindowPlacement v-if="!classic && !isNarrow" />
       </div>
-      <nav aria-label="Приложения">
-        <AppIcon v-for="(_, id) in apps" :id="id" :key="id" />
-      </nav>
+      <MobileSwitcher v-if="isNarrow && !classic" ref="switcher" />
+      <DesktopDock :disabled="isNarrow || classic || choosing" />
     </main>
-    <ResumeView v-show="classic" id="classic" classic />
+    <ClassicView v-show="classic" id="classic" />
     <dialog ref="dialog" aria-label="Поиск приложений">
       <div class="search-bar">
         <input

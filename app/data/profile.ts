@@ -1,9 +1,28 @@
-﻿export const profile = {
-  name: 'TRUEPiero',
-  role: 'Fullstack Developer',
+export const skillGroups = {
+  'Основной стек': [
+    'JavaScript',
+    'TypeScript',
+    'Vue',
+    'Nuxt',
+    'CSS',
+    'PHP',
+    'Bitrix',
+    'Bun',
+    'Elysia',
+    'Prisma',
+    'PostgreSQL',
+  ],
+  'Дополнительный стек': ['Dart', 'Flutter', 'Python', 'Django'],
+  Инфраструктура: ['Linux', 'Docker', 'Nginx', 'Traefik', 'CI/CD', 'Prometheus', 'Grafana'],
+} as const
+
+export const profile = {
+  name: 'Владислав',
+  role: 'Программист',
   github: 'https://github.com/TRUEPiero',
-  bio: 'Разрабатываю веб-приложения и расширения для браузера. Люблю интерфейсы, в которых можно разобраться на практике.',
-  skills: ['JavaScript', 'TypeScript', 'PHP', 'Bun', 'Prisma', 'CSS', 'Bitrix'],
+  telegram: { handle: '@truepiero', url: 'https://t.me/truepiero' },
+  bio: 'Fullstack-разработчик. Создаю веб-приложения, сервисы и инструменты для разработчиков. Люблю разбираться в том, как устроены системы, проектировать их архитектуру и доводить идеи до работающих продуктов. Особое внимание уделяю читаемости кода, надёжности и удобству использования.',
+  skills: Object.values(skillGroups).flat(),
   projects: [
     {
       name: 'Holder',
@@ -61,10 +80,9 @@
       name: 'Developer OS',
       stack: 'Nuxt · TypeScript · Canvas',
       description:
-        'Это портфолио. Оконный интерфейс, процедурный пейзаж и терминал работают прямо в браузере.',
+        'Это портфолио. Оконный интерфейс, анимированный фон и терминал работают прямо в браузере.',
       app: 'terminal',
     },
   ],
-  experience: [] as string[],
-  email: '',
+  email: 'vladislav.akbashev@yandex.ru',
 } as const

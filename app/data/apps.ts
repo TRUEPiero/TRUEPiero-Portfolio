@@ -13,7 +13,6 @@ export const apps = {
   },
   terminal: { title: 'Терминал', path: 'M2 4h20v16H2z M6 8l4 4-4 4m7 0h5' },
   monitor: { title: 'Монитор', path: 'M2 13h5l3-9 4 16 3-9 2 2h3' },
-  resume: { title: 'Резюме', path: 'M5 2h10l4 4v16H5z M9 10h6m-6 4h6m-6 4h4' },
   files: { title: 'Файлы', path: 'M2 5h8l3 3h9v12H2zM3 11h18' },
   settings: {
     title: 'Настройки',

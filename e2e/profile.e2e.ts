@@ -1,4 +1,66 @@
+import { endpoints } from '../app/data/endpoints'
+import { profile, skillGroups } from '../app/data/profile'
 import { expect, test, waitForDesktop } from './fixtures'
+
+import type { Locator } from '@playwright/test'
+
+const stacks = [
+  'JavaScript TypeScript Vue Nuxt CSS PHP Bitrix Bun Elysia Prisma PostgreSQL',
+  'Dart Flutter Python Django',
+  'Linux Docker Nginx Traefik CI/CD Prometheus Grafana',
+].map((group) => group.split(' '))
+
+async function checkProfile(view: Locator) {
+  const hero = view.locator('.hero')
+  await expect(hero.getByRole('heading', { name: 'Владислав', exact: true })).toBeVisible()
+  await expect(hero.getByText('Программист', { exact: true })).toBeVisible()
+  await expect(hero.locator('.skills dt')).toHaveText([
+    'Основной стек',
+    'Дополнительный стек',
+    'Инфраструктура',
+  ])
+  await expect(hero.locator('.skills dd')).toHaveText(stacks.map((group) => group.join(' · ')))
+  await expect(hero.getByRole('link', { name: /GitHub/ })).toHaveAttribute(
+    'href',
+    'https://github.com/TRUEPiero',
+  )
+  await expect(hero.getByRole('link', { name: /Telegram @truepiero/ })).toHaveAttribute(
+    'href',
+    'https://t.me/truepiero',
+  )
+  const email = 'vladislav.akbashev@yandex.ru'
+  await expect(hero.getByRole('link', { name: email })).toHaveAttribute('href', 'mailto:' + email)
+}
+
+test('Метаданные содержат имя и ник автора', async ({ page }) => {
+  const author = /Владислав.*TRUEPiero/
+
+  await expect(page).toHaveTitle(author)
+  for (const selector of [
+    'meta[name=description]',
+    'meta[property="og:title"]',
+    'meta[property="og:description"]',
+  ]) {
+    await expect(page.locator(selector)).toHaveAttribute('content', author)
+  }
+})
+
+test('API и терминал отдают единый список технологий без повторов', async ({ page }) => {
+  const groups = Object.values(skillGroups)
+  const skills = groups.flat()
+  await page.locator('nav [data-open=terminal]').click()
+  const command = page.locator('#cmd')
+
+  await command.fill('cat skills.json')
+  await command.press('Enter')
+
+  expect(groups).toEqual(stacks)
+  expect(groups.map((group) => group.length)).toEqual([11, 4, 7])
+  expect(new Set(skills).size).toBe(skills.length)
+  expect(profile.skills).toEqual(skills)
+  expect(endpoints.skills).toEqual(skills)
+  await expect(page.locator('#history')).toContainText(JSON.stringify(skills, null, 2))
+})
 
 for (const [hash, view] of [
   ['#lab', 'cv'],
@@ -16,6 +78,7 @@ for (const [hash, view] of [
     } else {
       await expect(page.locator('#classic')).toBeVisible()
       await expect(page.locator('#desk')).toBeHidden()
+      await checkProfile(page.locator('#classic'))
     }
     expect(await page.evaluate(() => localStorage.view)).toBe(view)
   })
@@ -25,19 +88,22 @@ for (const width of [320, 390, 1440]) {
   test(`Профиль и панель приложений помещаются при ширине ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     const home = page.locator('[data-id=home]')
-    await expect(home.getByRole('heading', { name: 'TRUEPiero' })).toBeVisible()
+
+    await checkProfile(home)
     await expect(home.getByRole('button', { name: 'Проекты →' })).toBeVisible()
     await expect(home.getByRole('button', { name: 'DevLab' })).toBeVisible()
-    await expect(home.getByRole('link', { name: /GitHub/ })).toHaveAttribute(
-      'href',
-      'https://github.com/TRUEPiero',
-    )
-    await expect(home.locator('.skills')).toContainText('TypeScript')
-    await expect(home.locator('.contacts a')).toHaveAttribute('href', /^mailto:/)
     await expect(page.locator('nav button')).toHaveCount(7)
     await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
     const content = home.locator('.content')
     expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    if (width === 1440) {
+      await expect(content).toHaveJSProperty('scrollTop', 0)
+      const targets = home.locator('.hero').locator('h1, button, a')
+      await expect(targets).toHaveCount(6)
+      for (const target of await targets.all()) {
+        await expect(target).toBeInViewport({ ratio: 1 })
+      }
+    }
   })
 }
 

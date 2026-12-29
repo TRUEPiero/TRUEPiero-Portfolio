@@ -14,11 +14,11 @@
 
 [Русский](README.md) · [English](README.en.md)
 
-PieroOS is TRUEPiero’s interactive portfolio. Explore the developer’s projects on a virtual desktop or follow an HTTP request through the DevLab simulator.
+PieroOS is the interactive portfolio of programmer Vladislav (TRUEPiero). Explore the developer’s projects on a virtual desktop or follow an HTTP request through the DevLab simulator.
 
 ## Features
 
-- Open Profile to see the tech stack, visit GitHub or send an email.
+- Open Profile to see the tech stack, visit GitHub, send a message on Telegram or send an email.
 - Drag shortcuts to reposition them. Use the desktop menu to reset shortcuts or open settings. To open the menu, right-click the background or press Shift+F10 with the desktop focused.
 - Windows open from the selected shortcut or dock icon, minimize to the dock icon and return from there. On phones, windows don’t travel across the screen. Enabling reduced motion in your system settings turns off these transitions.
 - At widths up to 760 px and on touchscreen phones in landscape up to 960 × 500 px, the active window fills the workspace. The dock has seven apps. To see all open windows, including minimized ones, tap the window list button or swipe up from the handle. DevLab arranges its diagram vertically when space is narrow.

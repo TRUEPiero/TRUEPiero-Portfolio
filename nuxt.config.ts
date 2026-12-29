@@ -1,5 +1,6 @@
+const title = 'Владислав (TRUEPiero) — Программист · Developer OS'
 const description =
-  'Интерактивное портфолио TRUEPiero. Изучите проекты, откройте терминал и проследите путь HTTP-запроса в DevLab.'
+  'Владислав (TRUEPiero) — программист. Изучите проекты, откройте терминал и проследите путь HTTP-запроса в DevLab.'
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-11-01',
@@ -8,11 +9,11 @@ export default defineNuxtConfig({
   app: {
     head: {
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
-      title: 'TRUEPiero — Developer OS',
+      title,
       htmlAttrs: { lang: 'ru' },
       meta: [
         { name: 'description', content: description },
-        { property: 'og:title', content: 'TRUEPiero — Developer OS' },
+        { property: 'og:title', content: title },
         { property: 'og:type', content: 'website' },
         { property: 'og:description', content: description },
         { property: 'og:url', content: 'https://truepiero.github.io/' },

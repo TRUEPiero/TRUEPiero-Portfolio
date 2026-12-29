@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { profile } from '~/data/profile'
+import { profile, skillGroups } from '~/data/profile'
 
 const { open, classic } = useDesktop()
 </script>
@@ -10,9 +10,6 @@ const { open, classic } = useDesktop()
       <small>{{ profile.role }}</small>
       <h1>{{ profile.name }}</h1>
       <p>{{ profile.bio }}</p>
-      <div class="skills" role="group" aria-label="Стек технологий">
-        <span v-for="skill in profile.skills" :key="skill" class="tag">{{ skill }}</span>
-      </div>
       <div class="row">
         <button v-if="!classic" class="primary" @click="open('projects')">Проекты →</button>
         <button @click="open('lab')">DevLab</button>
@@ -20,35 +17,69 @@ const { open, classic } = useDesktop()
       </div>
       <div class="contacts">
         <a :href="'mailto:' + profile.email">{{ profile.email }}</a>
+        <a :href="profile.telegram.url" target="_blank" rel="noopener">
+          Telegram {{ profile.telegram.handle }} ↗
+        </a>
       </div>
+      <dl class="skills" aria-label="Стек технологий">
+        <div v-for="(skills, label) in skillGroups" :key="label">
+          <dt>{{ label }}</dt>
+          <dd>{{ skills.join(' · ') }}</dd>
+        </div>
+      </dl>
     </div>
     <ComputerArt />
   </div>
 </template>
 
 <style scoped>
+.hero small {
+  font-size: 15px;
+}
+
 .hero h1 {
-  margin: 10px 0;
+  margin: 6px 0;
+  font-size: clamp(36px, 6cqw, 64px);
 }
 
 .hero p {
-  margin-bottom: 16px;
+  margin: 0 0 12px;
+  font-size: 15px;
 }
 
-.skills .tag {
-  font-size: 13px;
-  padding: 4px 8px;
+.hero .row > * {
+  padding: 9px clamp(7px, 1.5cqw, 12px);
+  font-size: clamp(14px, 1.5cqw, 15px);
 }
 
 .skills {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 6px;
-  margin-bottom: 18px;
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--sub);
+  font: 14px/1.4 system-ui;
+}
+
+.skills dt {
+  display: inline;
+  margin-right: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.skills dd {
+  display: inline;
+  margin: 0;
 }
 
 .contacts {
-  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 10px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 

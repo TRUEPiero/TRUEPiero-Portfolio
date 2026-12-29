@@ -27,8 +27,8 @@ PieroOS — интерактивное портфолио TRUEPiero. На вир
 Установи Node.js 24.24 и Bun 1.2.18. Для загрузки репозитория понадобится Git.
 
 ```sh
-git clone https://github.com/TRUEPiero/TRUEPiero-Portfolio.git
-cd TRUEPiero-Portfolio
+git clone https://github.com/TRUEPiero/truepiero.github.io.git
+cd truepiero.github.io
 bun install --frozen-lockfile
 bun run dev
 ```
@@ -53,24 +53,11 @@ bun run playwright install chromium --no-shell
 bun run test:e2e
 ```
 
-> [!IMPORTANT]
-> `bun run test:e2e` заново генерирует сайт в `.output/public` для корневого пути `/`. Чтобы получить сборку для GitHub Pages после тестов, выполни `bun run generate:pages`.
-
 ## GitHub Pages
 
-Для локальной проверки сборки по адресу будущего сайта выполни в PowerShell:
+Адрес сайта — [https://truepiero.github.io/](https://truepiero.github.io/). Базовый путь — `/`. Команда `bun run generate:pages` собирает сайт в `.output/public`. Команда `bun run test:e2e` выполняет ту же сборку и проверяет её в Chromium. Обе команды работают локально без публикации.
 
-```powershell
-bun run generate:pages
-bun exec 'PLAYWRIGHT_BASE_PATH=/TRUEPiero-Portfolio/ bun run playwright test'
-```
-
-Команда `bun run generate:pages` создаёт статический сайт в `.output/public` с базовым путём `/TRUEPiero-Portfolio/`. Локальная сборка ничего не публикует.
-
-[Процесс GitHub Pages](.github/workflows/pages.yml) проверяет pull request в `main` и изменения, поступившие в `main`. Chromium проверяет готовую сборку по пути репозитория. Публикация доступна только при ручном запуске (`workflow_dispatch`) из `main`.
-
-> [!IMPORTANT]
-> Когда файл процесса появится в `main`, выполняй следующие шаги только при готовности открыть публичный доступ к портфолио.
+[Процесс GitHub Pages](.github/workflows/pages.yml) проверяет pull request в `main` и изменения, поступившие в `main`. Только ручной запуск из `main` публикует проверенную сборку.
 
 1. В настройках репозитория открой **Settings → Pages** и выбери **GitHub Actions** в поле **Source**.
 2. Для публикации открой **Actions → GitHub Pages → Run workflow**, выбери ветку `main` и нажми **Run workflow**.

@@ -5,11 +5,11 @@
   "scripts": {
     "dev": "nuxt dev",
     "generate": "nuxt generate",
-    "generate:pages": "NUXT_APP_BASE_URL=/TRUEPiero-Portfolio/ bun run generate",
+    "generate:pages": "NUXT_APP_BASE_URL=/ bun run generate",
     "build": "nuxt build",
     "typecheck": "nuxt typecheck && tsc -p e2e",
     "test": "bun test",
-    "test:e2e": "NUXT_APP_BASE_URL=/ bun run generate && playwright test",
+    "test:e2e": "bun run generate:pages && playwright test",
     "lint": "eslint app tests e2e *.ts eslint.config.mjs --max-warnings=0",
     "format:check": "prettier --check app tests e2e *.ts eslint.config.mjs",
     "format": "prettier --write app tests e2e *.ts eslint.config.mjs"

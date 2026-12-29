@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "module": "Preserve",
+    "target": "ES2022",
+    "types": ["bun"]
+  },
+  "include": ["*.ts", "../playwright.config.ts"]
+}

@@ -1,43 +1,79 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { endpoints, type Endpoint } from '../data/endpoints'
-import { services, type Service } from './nodes'
-import type { LabSession } from './session'
+
+import { endpoints } from '~/data/endpoints'
+
+import { services } from './nodes'
 import ServiceDiagram from './ServiceDiagram.vue'
+
+import type { Endpoint } from '~/data/endpoints'
+import type { Service } from './nodes'
+import type { LabSession } from './session'
+import type { Packet } from './simulation'
 
 const props = defineProps<{ lab: LabSession }>()
 defineEmits<{ monitor: [] }>()
-const { state, paused, speed, selectedId, canRewind, learning, showTraffic } = props.lab
-const busy = computed(() => state.value.requests.some((request) => !request.response))
 
-function changeMode(learn: boolean) {
-  if (learning.value === learn) return
-  learning.value = learn
-  speed.value = learn ? 0.1 : 1
-  state.value.setLoad(0)
-  props.lab.refresh()
-}
+const { state, paused, speed, selectedId, canRewind, canSend, learning, showTraffic } = props.lab
 const selected = ref<Service>('redis')
 const path = ref<Endpoint>('projects')
-const current = computed(() => state.value.node(selected.value))
-const metrics = computed(() => state.value.metrics)
+const speedFactors = [0.1, 0.25, 0.5, 1, 2, 5, 10]
 const sliders = [
   { key: 'rate', label: 'Нагрузка', unit: 'rps', min: 0, max: 60 },
   { key: 'delay', label: 'Переход', unit: 'мс', min: 20, max: 500 },
   { key: 'ttl', label: 'TTL', unit: 'с', min: 0, max: 60 },
 ] as const
-function configure(key: 'rate' | 'ttl' | 'delay', event: Event) {
-  const value = Number((event.target as HTMLInputElement).value)
-  if (key === 'rate') state.value.setLoad(value)
-  else state.value[key] = value
-  if (key === 'ttl') state.value.cache.clear()
+
+const current = computed(() => state.value.node(selected.value))
+const metrics = computed(() => state.value.metrics)
+const elapsedSeconds = computed(() => (state.value.now / 1000).toFixed(2))
+
+function changeMode(isLearning: boolean) {
+  if (learning.value === isLearning) {
+    return
+  }
+
+  learning.value = isLearning
+  speed.value = isLearning ? 0.1 : 1
+  state.value.setLoad(0)
   props.lab.refresh()
 }
+
+function configure(key: (typeof sliders)[number]['key'], event: Event) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) {
+    return
+  }
+
+  const value = Number(input.value)
+  if (key === 'rate') {
+    state.value.setLoad(value)
+  } else {
+    state.value[key] = value
+  }
+  if (key === 'ttl') {
+    state.value.cache.clear()
+  }
+  props.lab.refresh()
+}
+
 function clearCache() {
   state.value.cache.clear()
   props.lab.refresh()
 }
+
+function requestStatus(request: Packet) {
+  if (request.finished === undefined) {
+    return 'в пути'
+  }
+  return request.failure ? '503' : '200'
+}
+
+function formatLog(request: Packet) {
+  return request.log.slice().reverse().join('\n')
+}
 </script>
+
 <template>
   <div class="lab">
     <div class="row modes">
@@ -48,9 +84,9 @@ function clearCache() {
         Симуляция
       </button>
       <span v-if="learning">Один запрос · шаг за шагом</span>
-      <label v-else
-        ><input v-model="showTraffic" type="checkbox" /> Показать один фоновый запрос</label
-      >
+      <label v-else>
+        <input v-model="showTraffic" type="checkbox" /> Показать один фоновый запрос
+      </label>
       <span class="space" />
       <button @click="$emit('monitor')">Монитор ↗</button>
     </div>
@@ -58,15 +94,13 @@ function clearCache() {
       <select v-model="path" aria-label="Маршрут">
         <option v-for="(_, key) in endpoints" :key="key" :value="key">GET /api/{{ key }}</option>
       </select>
-      <button id="send" :disabled="learning && busy" class="primary" @click="lab.send(path)">
+      <button id="send" :disabled="!canSend" class="primary" @click="lab.send(path)">
         Отправить →
       </button>
       <span class="space" />
-      <small>{{ (state.now / 1000).toFixed(2) }} с</small>
+      <small>{{ elapsedSeconds }} с</small>
       <select v-model="speed" aria-label="Скорость">
-        <option v-for="factor in [0.1, 0.25, 0.5, 1, 2, 5, 10]" :key="factor" :value="factor">
-          ×{{ factor }}
-        </option>
+        <option v-for="factor in speedFactors" :key="factor" :value="factor">×{{ factor }}</option>
       </select>
       <button @click="paused = !paused">{{ paused ? 'Продолжить' : 'Пауза' }}</button>
       <button :disabled="!canRewind" title="К предыдущему снимку" @click="lab.rewind">
@@ -78,10 +112,10 @@ function clearCache() {
     <ServiceDiagram v-model="selected" :lab="lab" />
     <div class="row node">
       <strong>{{ services[selected] }}</strong>
-      <small
-        >{{ current.online ? 'ON' : 'OFF' }} · {{ current.duration }} мс · очередь
-        {{ current.waiting.length }}</small
-      >
+      <small>
+        {{ current.online ? 'ON' : 'OFF' }} · {{ current.duration }} мс · очередь
+        {{ current.waiting.length }}
+      </small>
       <button :disabled="selected === 'client'" @click="lab.service(selected, !current.online)">
         {{ current.online ? 'Остановить' : 'Запустить' }}
       </button>
@@ -89,8 +123,12 @@ function clearCache() {
       <span class="space" />
     </div>
     <div class="sliders">
-      <label v-for="slider in sliders" v-show="!learning || slider.key !== 'rate'" :key="slider.key"
-        >{{ slider.label }}
+      <label
+        v-for="slider in sliders"
+        v-show="!learning || slider.key !== 'rate'"
+        :key="slider.key"
+      >
+        {{ slider.label }}
         <input
           type="range"
           :min="slider.min"
@@ -98,25 +136,25 @@ function clearCache() {
           :value="state[slider.key]"
           @input="configure(slider.key, $event)"
         />
-        {{ state[slider.key] }} {{ slider.unit }}</label
-      >
+        {{ state[slider.key] }} {{ slider.unit }}
+      </label>
     </div>
     <div class="row stats">
-      <small
-        >Ответы {{ metrics.rate }}/с · БД {{ metrics.databaseRate }}/с · Ошибки
-        {{ metrics.errors }}/с</small
-      >
+      <small>
+        Ответы {{ metrics.rate }}/с · БД {{ metrics.databaseRate }}/с · Ошибки
+        {{ metrics.errors }}/с
+      </small>
       <span class="space" />
       <select v-if="state.requests.length" v-model="selectedId" aria-label="Запрос">
         <option v-for="request in state.requests" :key="request.id" :value="request.id">
           #{{ request.id }} /{{ request.key }} ·
-          {{ request.finished === undefined ? 'в пути' : request.failure ? '503' : '200' }}
+          {{ requestStatus(request) }}
         </option>
       </select>
     </div>
     <template v-for="request in state.requests" :key="request.id">
       <div v-if="request.id === selectedId" class="trace">
-        <pre class="card">{{ request.log.slice().reverse().join('\n') }}</pre>
+        <pre class="card">{{ formatLog(request) }}</pre>
         <pre id="trace" class="card">{{ request.response ?? 'Ожидаем ответ…' }}</pre>
       </div>
     </template>

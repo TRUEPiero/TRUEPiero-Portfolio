@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { profile } from '~/data/profile'
+
 const { open } = useDesktop()
 </script>
+
 <template>
   <div>
     <h2>Проекты</h2>

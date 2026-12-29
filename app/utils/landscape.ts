@@ -1,67 +1,115 @@
-﻿export function drawLandscape(canvas: HTMLCanvasElement) {
+const MAX_CANVAS_PIXELS = 4_000_000
+const WAVE_PERIOD_SECONDS = 20
+
+function ridge(x: number, center: number, width: number) {
+  const distance = (x - center) / width
+  return Math.exp(-distance * distance)
+}
+
+// Координаты в долях экрана. Глубина меняется от дальнего гребня до переднего плана.
+function surface(x: number, depth: number) {
+  const left = 0.17 * ridge(x, 0.065 + 0.12 * depth, 0.16)
+  const right = 0.61 * ridge(x, 0.94 - 0.085 * depth, 0.115 + 0.09 * depth)
+  const wave = 0.075 * Math.sin(11 * x + 4 * depth) + 0.035 * Math.cos(18 * x - 3 * depth)
+  const floor = 0.81 + 0.13 * depth + 0.18 * depth * depth
+  return floor - (left + right) * (1 - depth * depth) + wave * depth
+}
+
+function createMesh(width: number, height: number) {
+  const rows = Math.max(20, Math.min(42, Math.round(height / 25)))
+  const columns = Math.max(32, Math.min(128, Math.round(width / 16)))
+
+  // Рельеф и фазы считаем при изменении размера. В кадре меняется только высота.
+  return Array.from({ length: rows + 1 }, (_, row) => {
+    const depth = row / rows
+    const spread = 1 + 0.65 * depth
+    return Array.from({ length: columns * 2 + 1 }, (_, step) => {
+      const column = step / 2
+      const x = 0.5 + (column / columns - 0.5) * spread
+      const phase = 9 * x - 4 * depth
+      return {
+        x: x * width,
+        base: surface(x, depth) * height,
+        phase,
+        light: (column * 13 + row * 7 + row * column) % 17 < 3,
+      }
+    })
+  })
+}
+
+type DrawLandscape = (seconds: number) => void
+
+export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | undefined {
   const brush = canvas.getContext('2d')
-  if (!brush) return
-  const width = (canvas.width = 1800),
-    height = (canvas.height = Math.max(850, Math.round((1800 * innerHeight) / innerWidth)))
-  let seed = 123
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  let gradient = brush.createLinearGradient(0, 0, 0, height * 0.78)
-  ;['#09142e', '#253e69', '#916e97', '#ffb18b', '#ffd598'].forEach((v, i) =>
-    gradient.addColorStop(i / 4, v),
+  if (!brush) {
+    return
+  }
+
+  const width = window.innerWidth
+  const height = window.innerHeight
+  const scale = Math.min(
+    window.devicePixelRatio,
+    1.5,
+    Math.sqrt(MAX_CANVAS_PIXELS / (width * height)),
   )
-  brush.fillStyle = gradient
-  brush.fillRect(0, 0, width, height)
-  for (let i = 0; i < 550; i++) {
-    brush.fillStyle = 'rgba(255,245,219,' + random() * 0.84 + ')'
-    brush.fillRect(random() * width, random() * height * 0.5, 2, 2)
-  }
-  const x = 1500,
-    y = height * 0.265
-  gradient = brush.createRadialGradient(x, y, 60, x, y, 310)
-  gradient.addColorStop(0, '#ffb89866')
-  gradient.addColorStop(1, '#ffb89800')
-  brush.fillStyle = gradient
-  brush.fillRect(0, 0, width, height)
-  brush.fillStyle = '#ffebca'
-  brush.beginPath()
-  brush.arc(x, y, 81, 0, 7)
-  brush.fill()
-  for (let i = 0; i < 70; i++) {
-    brush.fillStyle = '#ffcfad29'
-    brush.fillRect(
-      random() * width,
-      height * (0.31 + random() * 0.32),
-      random() * 260,
-      random() * 5,
-    )
-  }
-  ;['#916183', '#684e7a', '#453f69', '#2c3158', '#172441', '#0a152c'].forEach((col, layer) => {
-    let noise = 0
-    brush.fillStyle = col
-    for (let i = 0; i < width; i += 2) {
-      noise = noise * 0.962 + random() * 7 - 3.5
-      let top =
-        height *
-          (0.49 +
-            layer * 0.089 +
-            0.061 * Math.sin(i / 161 + layer * 3) +
-            0.023 * Math.cos(i / 53 + layer) -
-            0.113 * Math.abs(i / 900 - 1)) +
-        noise
-      brush.fillRect(i, top, 2, height)
-      if (layer > 2 && random() < 0.22) {
-        let size = (random() + 0.45) * [0, 0, 0, 26, 63, 131][layer]!
-        brush.fillRect(i - 1, top - size, 3, size + 22)
-        for (let j = 1; j < 24; j++) {
-          let branchHeight = (size * j) / 24,
-            branchWidth = branchHeight * (0.07 + random() * 0.16)
-          brush.beginPath()
-          brush.moveTo(i, top - size + branchHeight - size * 0.22)
-          brush.lineTo(i - branchWidth, top - size + branchHeight)
-          brush.lineTo(i + branchWidth, top - size + branchHeight)
-          brush.fill()
+  canvas.width = Math.round(width * scale)
+  canvas.height = Math.round(height * scale)
+  brush.scale(scale, scale)
+  const rows = createMesh(width, height)
+  const amplitude = Math.min(height * 0.038, 40)
+  const mint = brush.createLinearGradient(0, height * 0.2, 0, height)
+  mint.addColorStop(0, '#78ffdbcc')
+  mint.addColorStop(0.55, '#32edb88c')
+  mint.addColorStop(1, '#16c99052')
+  brush.lineJoin = 'round'
+
+  const previousRow: Array<{ x: number; y: number }> = []
+
+  return (seconds: number) => {
+    const mesh = new Path2D()
+    const lights = new Path2D()
+    const phase = (seconds * 2 * Math.PI) / WAVE_PERIOD_SECONDS
+
+    for (const [index, row] of rows.entries()) {
+      for (const [step, point] of row.entries()) {
+        const { x, base } = point
+        const y = base + amplitude * Math.sin(point.phase - phase)
+        if (step === 0) {
+          mesh.moveTo(x, y)
+        } else {
+          mesh.lineTo(x, y)
+        }
+        // Нечётные точки сглаживают гребень между соседними линиями сетки.
+        if (step % 2 !== 0) {
+          continue
+        }
+
+        const above = previousRow[step]
+        if (!above) {
+          previousRow[step] = { x, y }
+        } else {
+          if (index > 0) {
+            mesh.lineTo(above.x, above.y)
+            mesh.moveTo(x, y)
+          }
+          above.x = x
+          above.y = y
+        }
+        if (point.light) {
+          lights.moveTo(x + 1, y)
+          lights.arc(x, y, 1, 0, Math.PI * 2)
         }
       }
     }
-  })
+
+    brush.clearRect(0, 0, width, height)
+    brush.strokeStyle = 'rgba(18, 220, 159, 0.055)'
+    brush.lineWidth = 4
+    brush.stroke(mesh)
+    brush.strokeStyle = mint
+    brush.lineWidth = 0.75
+    brush.stroke(mesh)
+    brush.fillStyle = '#97ffe1'
+    brush.fill(lights)
+  }
 }

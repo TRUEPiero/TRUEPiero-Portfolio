@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { apps } from '~/data/apps'
-const { light, blue } = useDesktop()
-function reset() {
-  for (const id of Object.keys(apps)) localStorage.removeItem('win' + id)
+
+const { light, blue, message } = useDesktop()
+
+function resetWindowPositions() {
+  try {
+    for (const id of Object.keys(apps)) {
+      localStorage.removeItem('win' + id)
+    }
+  } catch {
+    message.value = 'Не удалось сбросить расположение окон. Проверьте доступ к хранилищу браузера.'
+    return
+  }
   location.reload()
 }
 </script>
+
 <template>
   <div>
     <p>
@@ -14,6 +24,6 @@ function reset() {
     <p>
       <label><input v-model="blue" type="checkbox" /> Альтернативные обои</label>
     </p>
-    <button @click="reset">Сбросить расположение окон</button>
+    <button @click="resetWindowPositions">Сбросить расположение окон</button>
   </div>
 </template>

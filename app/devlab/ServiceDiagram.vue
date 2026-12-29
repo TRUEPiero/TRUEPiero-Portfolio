@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { services, type Service } from './nodes'
-import type { LabSession } from './session'
+
 import { describe, packetColor, visiblePacket } from './guide'
-const props = defineProps<{ lab: LabSession }>()
-const { state, selectedId, learning, showTraffic, paused } = props.lab
-const selected = defineModel<Service>({ required: true })
+import { MAX_WAITING_PACKETS, services } from './nodes'
+
+import type { Service } from './nodes'
+import type { LabSession } from './session'
+
 type Layout = Record<Service, [number, number]>
+
+const props = defineProps<{ lab: LabSession }>()
+const selected = defineModel<Service>({ required: true })
+
+const { state, selectedId, learning, showTraffic, paused } = props.lab
+const compactThresholdPx = 575
+const queueBarWidth = 86
 const wide: Layout = {
   client: [65, 126],
   cdn: [205, 126],
@@ -42,26 +50,33 @@ const edges: [Service, Service][] = [
   ['api1', 'queue'],
   ['queue', 'worker'],
 ]
+
 const svg = ref<SVGSVGElement>()
-const compact = ref(false)
-const coords = computed(() => (compact.value ? narrow : wide))
+const isCompact = ref(false)
+const isDetailsOpen = ref(false)
+let observer: ResizeObserver | undefined
+
+const coords = computed(() => (isCompact.value ? narrow : wide))
 const packet = computed(() =>
   visiblePacket(state.value, selectedId.value, !learning.value && showTraffic.value),
 )
-const details = ref(false)
-function inspect() {
-  paused.value = true
-  details.value = !details.value
-}
-function visited(from: Service, to: Service) {
-  const route = packet.value?.route
-  return route?.some((id, index) => id === from && route[index + 1] === to)
-}
+const hint = computed(() => {
+  if (learning.value) {
+    return 'Нажми «Отправить», чтобы проследить путь запроса.'
+  }
+  return showTraffic.value
+    ? 'Отправь запрос или увеличь нагрузку.'
+    : 'Фон скрыт. На схеме виден только выбранный запрос.'
+})
+
 const arrow = computed(() => {
   // Пакет остаётся тем же объектом, пока узел обрабатывает его между переходами.
   const now = state.value.now
   const hop = packet.value?.hop
-  if (!hop) return
+  if (!hop) {
+    return
+  }
+
   const [x, y] = coords.value[hop.from]
   const [endX, endY] = coords.value[hop.to]
   const progress = (now - hop.start) / (hop.end - hop.start)
@@ -72,29 +87,80 @@ const arrow = computed(() => {
   const fraction = inset + (1 - 2 * inset) * progress
   return { x: x + dx * fraction, y: y + dy * fraction, angle: (Math.atan2(dy, dx) * 180) / Math.PI }
 })
-function border(id: Service) {
+
+function inspect() {
+  paused.value = true
+  isDetailsOpen.value = !isDetailsOpen.value
+}
+
+function formatRoute(route: Service[]) {
+  return route.map((id) => services[id]).join(' → ')
+}
+
+function edgePath(from: Service, to: Service) {
+  return 'M' + coords.value[from] + 'L' + coords.value[to]
+}
+
+function edgeStyle(from: Service, to: Service) {
+  const route = packet.value?.route
+  const wasVisited = route?.some((id, index) => id === from && route[index + 1] === to)
+  return {
+    stroke: wasVisited ? 'var(--accent)' : 'var(--sub)',
+    'stroke-width': wasVisited ? 3 : 1,
+    opacity: wasVisited ? 0.8 : 0.36,
+    'stroke-dasharray': wasVisited ? 'none' : '5 4',
+  }
+}
+
+function borderColor(id: Service) {
   const node = state.value.node(id)
-  if (!node.online) return '#ed646a'
-  if (packet.value?.node === id) return packetColor(packet.value)
+  if (!node.online) {
+    return '#ed646a'
+  }
+  if (packet.value?.node === id) {
+    return packetColor(packet.value)
+  }
   return selected.value === id ? 'var(--accent)' : 'var(--line)'
 }
-function status(id: Service) {
+
+function serviceStatus(id: Service) {
   const node = state.value.node(id)
-  if (!node.online) return 'OFF'
-  if (node.waiting.length) return 'В очереди: ' + node.waiting.length
-  if (node.current) return 'Обработка'
-  if (id === 'redis') return 'В кеше: ' + state.value.cache.size
+  if (!node.online) {
+    return 'OFF'
+  }
+  if (node.waiting.length > 0) {
+    return 'В очереди: ' + node.waiting.length
+  }
+  if (node.current) {
+    return 'Обработка'
+  }
+  if (id === 'redis') {
+    return 'В кеше: ' + state.value.cache.size
+  }
   return 'Свободен'
 }
-let observer: ResizeObserver
+
+function queueWidth(id: Service) {
+  return (queueBarWidth * state.value.node(id).waiting.length) / MAX_WAITING_PACKETS
+}
+
 onMounted(() => {
+  if (!svg.value) {
+    return
+  }
   observer = new ResizeObserver(([entry]) => {
-    if (entry) compact.value = entry.contentRect.width < 575
+    if (entry) {
+      isCompact.value = entry.contentRect.width < compactThresholdPx
+    }
   })
-  observer.observe(svg.value!)
+  observer.observe(svg.value)
 })
-onUnmounted(() => observer.disconnect())
+
+onUnmounted(() => {
+  observer?.disconnect()
+})
 </script>
+
 <template>
   <div class="guide">
     <div class="row legend">
@@ -107,97 +173,98 @@ onUnmounted(() => observer.disconnect())
       </button>
       <strong>{{ describe(packet, state) }}</strong>
     </div>
-    <strong v-else>{{
-      learning
-        ? 'Нажми «Отправить», чтобы проследить путь запроса.'
-        : showTraffic
-          ? 'Отправь запрос или увеличь нагрузку.'
-          : 'Фон скрыт. На схеме виден только выбранный запрос.'
-    }}</strong>
-    <div v-if="details && packet && paused" class="info">
-      Маршрут · {{ packet.route.map((id) => services[id]).join(' → ') }}
+    <strong v-else>{{ hint }}</strong>
+    <div v-if="isDetailsOpen && packet && paused" class="info">
+      Маршрут · {{ formatRoute(packet.route) }}
       <pre>{{ packet.data ?? 'Данные ещё не получены' }}</pre>
     </div>
   </div>
-  <svg ref="svg" class="diagram" :viewBox="compact ? '0 0 410 304' : '0 0 845 252'">
-    <path
-      v-for="[from, to] in edges"
-      :key="from + to"
-      :d="'M' + coords[from] + 'L' + coords[to]"
-      :stroke="visited(from, to) ? 'var(--accent)' : 'var(--sub)'"
-      :stroke-width="visited(from, to) ? 3 : 1"
-      :opacity="visited(from, to) ? 0.8 : 0.36"
-      :stroke-dasharray="visited(from, to) ? 'none' : '5 4'"
-    />
-    <path
-      v-if="packet?.hop"
-      :d="'M' + coords[packet.hop.from] + 'L' + coords[packet.hop.to]"
-      :stroke="packetColor(packet)"
-      stroke-width="4"
-    />
-    <g
-      v-for="(label, id) in services"
-      :key="id"
-      role="button"
-      tabindex="0"
-      :transform="'translate(' + coords[id] + ')'"
-      @click="selected = id"
-      @keydown.enter="selected = id"
+  <small class="scroll-hint">Прокрути схему по горизонтали, чтобы увидеть все сервисы.</small>
+  <div class="diagram-scroll" role="group" aria-label="Сервисы DevLab">
+    <svg
+      ref="svg"
+      :class="{ compact: isCompact }"
+      class="diagram"
+      :viewBox="isCompact ? '0 0 410 304' : '0 0 845 252'"
     >
-      <rect
-        x="-48"
-        y="-24"
-        width="96"
-        height="48"
-        rx="10"
-        :stroke-width="selected === id ? 3 : 1.5"
-        fill="var(--card)"
-        :stroke="border(id)"
+      <path
+        v-for="[from, to] in edges"
+        :key="from + to"
+        :d="edgePath(from, to)"
+        v-bind="edgeStyle(from, to)"
       />
-      <text text-anchor="middle" fill="var(--text)" y="-3">{{ label }}</text>
-      <text
-        text-anchor="middle"
-        :fill="state.node(id).online ? 'var(--sub)' : '#ed646a'"
-        font-size="11"
-        y="13"
+      <path
+        v-if="packet?.hop"
+        :d="edgePath(packet.hop.from, packet.hop.to)"
+        :stroke="packetColor(packet)"
+        stroke-width="4"
+      />
+      <g
+        v-for="(label, id) in services"
+        :key="id"
+        role="button"
+        :aria-pressed="selected === id"
+        tabindex="0"
+        :transform="'translate(' + coords[id] + ')'"
+        @click="selected = id"
+        @keydown.enter.prevent="selected = id"
+        @keydown.space.prevent="selected = id"
       >
-        {{ status(id) }}
-      </text>
-      <rect
-        v-if="state.node(id).waiting.length"
-        x="-43"
-        y="19"
-        height="3"
-        rx="1.5"
-        :width="(86 * state.node(id).waiting.length) / 64"
-        fill="#ffbf58"
-      />
-    </g>
-    <g
-      v-if="packet && arrow"
-      class="packet"
-      :transform="'translate(' + arrow.x + ' ' + arrow.y + ')'"
-      @click="inspect"
-    >
-      <title>#{{ packet.id }} · Нажми для просмотра</title>
-      <g :transform="'rotate(' + arrow.angle + ')'" :fill="packetColor(packet)">
-        <path d="M-23 -2 H-4 V2 H-23 Z" opacity=".65" />
-        <path d="M11 0 L-8 -9 L-4 0 L-8 9 Z" stroke="var(--bg)" stroke-width="1.5" />
+        <rect
+          x="-48"
+          y="-24"
+          width="96"
+          height="48"
+          rx="10"
+          :stroke-width="selected === id ? 3 : 1.5"
+          fill="var(--card)"
+          :stroke="borderColor(id)"
+        />
+        <text text-anchor="middle" fill="var(--text)" y="-3">{{ label }}</text>
+        <text
+          text-anchor="middle"
+          :fill="state.node(id).online ? 'var(--sub)' : '#ed646a'"
+          font-size="11"
+          y="13"
+        >
+          {{ serviceStatus(id) }}
+        </text>
+        <rect
+          v-if="state.node(id).waiting.length"
+          x="-43"
+          y="19"
+          height="3"
+          rx="1.5"
+          :width="queueWidth(id)"
+          fill="#ffbf58"
+        />
       </g>
-      <text
-        v-if="packet.manual"
-        text-anchor="middle"
-        y="-13"
-        font-size="11"
-        stroke="var(--bg)"
-        stroke-width="3"
-        paint-order="stroke"
-        fill="var(--text)"
+      <g
+        v-if="packet && arrow"
+        class="packet"
+        :transform="'translate(' + arrow.x + ' ' + arrow.y + ')'"
+        @click="inspect"
       >
-        #{{ packet.id }}
-      </text>
-    </g>
-  </svg>
+        <title>#{{ packet.id }} · Нажми для просмотра</title>
+        <g :transform="'rotate(' + arrow.angle + ')'" :fill="packetColor(packet)">
+          <path d="M-23 -2 H-4 V2 H-23 Z" opacity=".65" />
+          <path d="M11 0 L-8 -9 L-4 0 L-8 9 Z" stroke="var(--bg)" stroke-width="1.5" />
+        </g>
+        <text
+          v-if="packet.manual"
+          text-anchor="middle"
+          y="-13"
+          font-size="11"
+          stroke="var(--bg)"
+          stroke-width="3"
+          paint-order="stroke"
+          fill="var(--text)"
+        >
+          #{{ packet.id }}
+        </text>
+      </g>
+    </svg>
+  </div>
 </template>
 <style scoped>
 .guide {
@@ -228,12 +295,39 @@ onUnmounted(() => observer.disconnect())
   padding: 4px 8px;
   font: 12px monospace;
 }
+.scroll-hint {
+  display: none;
+}
+@container (width < 440px) {
+  .scroll-hint {
+    display: block;
+    color: var(--sub);
+    margin: 8px 0;
+  }
+}
+.diagram-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
 .diagram {
   margin: 4px auto;
-  max-height: 230px;
+  min-width: 410px;
+  max-height: 252px;
+}
+.diagram.compact {
+  max-height: 350px;
+}
+.diagram g[role='button']:focus-visible rect:first-child {
+  stroke: var(--mint);
+  stroke-width: 4;
 }
 .packet {
   filter: drop-shadow(0 0 4px #a598ff77);
+}
+@media (prefers-reduced-motion: reduce) {
+  .packet {
+    display: none;
+  }
 }
 .info pre {
   max-height: 130px;

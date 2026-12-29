@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { apps, type AppId } from '~/data/apps'
+import { apps } from '~/data/apps'
+
+import type { AppId } from '~/data/apps'
+
 const props = defineProps<{ id: AppId; label?: boolean }>()
-const app = apps[props.id]
+
 const { open, windows } = useDesktop()
+const app = computed(() => apps[props.id])
 </script>
+
 <template>
   <button
     :class="{ open: windows.includes(id) }"
@@ -12,9 +17,9 @@ const { open, windows } = useDesktop()
     :aria-label="app.title"
     @click="open(id)"
   >
-    <span class="icon" :style="{ '--i': app.color }"
-      ><svg viewBox="0 0 24 24"><path :d="app.path" /></svg
-    ></span>
+    <span class="icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path :d="app.path" /></svg>
+    </span>
     <template v-if="label">{{ app.title }}</template>
   </button>
 </template>

@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { endpoints, type Endpoint } from '~/data/endpoints'
+import { endpoints } from '~/data/endpoints'
+
+import type { Endpoint } from '~/data/endpoints'
+
 const selected = ref<Endpoint>('about')
+const fileContents = computed(() => JSON.stringify(endpoints[selected.value], null, 2))
 </script>
+
 <template>
   <div>
     <h2>~/portfolio</h2>
@@ -17,6 +22,6 @@ const selected = ref<Endpoint>('about')
         {{ key }}.json
       </button>
     </div>
-    <pre class="card">{{ JSON.stringify(endpoints[selected], null, 2) }}</pre>
+    <pre class="card">{{ fileContents }}</pre>
   </div>
 </template>

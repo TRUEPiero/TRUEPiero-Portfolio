@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { apps, type AppId } from '~/data/apps'
+import { apps } from '~/data/apps'
+import { endpoints } from '~/data/endpoints'
 import { profile } from '~/data/profile'
-import { endpoints, type Endpoint } from '~/data/endpoints'
-import { services, type Service } from '~/devlab/nodes'
+import { services } from '~/devlab/nodes'
 import { useLab } from '~/devlab/session'
 
 const { open, message } = useDesktop()
 const lab = useLab()
+
 const command = ref('')
 const output = ref('PieroOS / shell · help — список команд')
 const input = ref<HTMLInputElement>()
 const history: string[] = []
-const pending = new Set<() => void>()
-onUnmounted(() => {
-  for (const stop of pending) stop()
-})
-let cursor = 0
-let inProjects = false
+const pendingResponses = new Set<() => void>()
+let historyCursor = 0
+let isInProjects = false
+
 const homeFiles: Record<string, unknown> = {
   'about.json': endpoints.about,
   'skills.json': profile.skills,
@@ -33,9 +32,52 @@ const help = [
   'service redis stop | start',
 ].join('\n')
 
-function run(line: string): string {
-  const [name, arg = '', action] = line.split(/\s+/)
-  const files = inProjects ? projectFiles : homeFiles
+function hasKey<T extends object>(source: T, key: string): key is keyof T & string {
+  return Object.hasOwn(source, key)
+}
+
+async function scrollToInput() {
+  await nextTick()
+  input.value?.scrollIntoView({ block: 'nearest' })
+}
+
+function runCurl(path: string) {
+  const key = path.replace(/^\/api\//, '')
+  if (!hasKey(endpoints, key)) {
+    return '404 Not Found'
+  }
+
+  const request = lab.send(key)
+  if (!request) {
+    return 'Занято · дождись ответа на предыдущий запрос'
+  }
+
+  const stop = lab.waitForResponse(request, (response) => {
+    pendingResponses.delete(stop)
+    output.value += `\n#${request.id} ${response ?? 'Симуляция изменена'}\n`
+    void scrollToInput()
+  })
+  pendingResponses.add(stop)
+
+  const status = lab.paused.value ? 'Пауза · продолжи в DevLab' : 'В пути…'
+  return `#${request.id} ${status}`
+}
+
+function listServiceStatuses() {
+  const lines: string[] = []
+  for (const id of Object.keys(services)) {
+    if (hasKey(services, id)) {
+      const isOnline = lab.state.value.node(id).online
+      lines.push(`${id} ${isOnline ? 'ON' : 'OFF'}`)
+    }
+  }
+  return lines.join('\n')
+}
+
+function runCommand(line: string): string {
+  const [name, argument = '', action] = line.split(/\s+/)
+  const files = isInProjects ? projectFiles : homeFiles
+
   switch (name) {
     case 'help':
       return help
@@ -44,68 +86,78 @@ function run(line: string): string {
     case 'ls':
       return Object.keys(files).join('   ')
     case 'pwd':
-      return inProjects ? '/home/guest/projects' : '/home/guest'
+      return isInProjects ? '/home/guest/projects' : '/home/guest'
     case 'cat':
-      return Object.hasOwn(files, arg) ? JSON.stringify(files[arg], null, 2) : 'Нет файла'
+      return Object.hasOwn(files, argument) ? JSON.stringify(files[argument], null, 2) : 'Нет файла'
     case 'cd':
-      if (!['projects', '..', '~', '/', ''].includes(arg)) return 'Нет каталога'
-      inProjects = arg === 'projects'
-      return inProjects ? '~/projects' : '~/'
+      if (!['projects', '..', '~', '/', ''].includes(argument)) {
+        return 'Нет каталога'
+      }
+      isInProjects = argument === 'projects'
+      return isInProjects ? '~/projects' : '~/'
     case 'history':
       return history.join('\n')
     case 'files':
       open('files')
       return '~/portfolio'
     case 'open':
-      if (!Object.hasOwn(apps, arg)) return 'Нет приложения'
-      open(arg as AppId)
-      return apps[arg as AppId].title
-    case 'curl': {
-      const key = arg.replace(/^\/api\//, '')
-      if (!Object.hasOwn(endpoints, key)) return '404 Not Found'
-      const request = lab.send(key as Endpoint)
-      const generation = lab.generation.value
-      const stop = watch(lab.state, () => {
-        const cancelled = generation !== lab.generation.value
-        if (!cancelled && !request.response) return
-        stop()
-        pending.delete(stop)
-        output.value +=
-          '\n#' + request.id + ' ' + (cancelled ? 'Симуляция изменена' : request.response) + '\n'
-        nextTick(() => input.value?.scrollIntoView({ block: 'nearest' }))
-      })
-      pending.add(stop)
-      return '#' + request.id + (lab.paused.value ? ' Пауза · продолжи в DevLab' : ' В пути…')
-    }
+      if (!hasKey(apps, argument)) {
+        return 'Нет приложения'
+      }
+      open(argument)
+      return apps[argument].title
+    case 'curl':
+      return runCurl(argument)
     case 'status':
-      return (Object.keys(services) as Service[])
-        .map((id) => id + (lab.state.value.node(id).online ? ' ON' : ' OFF'))
-        .join('\n')
-    case 'service':
-      if (!Object.hasOwn(services, arg) || !['stop', 'start'].includes(action ?? ''))
+      return listServiceStatuses()
+    case 'service': {
+      const isValidAction = action === 'stop' || action === 'start'
+      if (!hasKey(services, argument) || !isValidAction) {
         return 'Пример: service redis stop'
-      message.value = lab.service(arg as Service, action === 'start')
+      }
+      message.value = lab.service(argument, action === 'start')
       return message.value
+    }
     default:
       return 'Неизвестная команда · help'
   }
 }
+
 function recall(step: number) {
-  cursor = Math.max(0, Math.min(history.length, cursor + step))
-  command.value = history[cursor] ?? ''
+  historyCursor = Math.max(0, Math.min(history.length, historyCursor + step))
+  command.value = history[historyCursor] ?? ''
 }
+
 async function submit() {
   const line = command.value.trim()
-  if (!line) return
+  if (!line) {
+    return
+  }
+
   history.push(line)
-  cursor = history.length
+  historyCursor = history.length
   command.value = ''
-  output.value = line === 'clear' ? '' : output.value + '\n$ ' + line + '\n' + run(line) + '\n'
-  await nextTick()
-  input.value?.scrollIntoView({ block: 'nearest' })
+
+  if (line === 'clear') {
+    output.value = ''
+  } else {
+    const result = runCommand(line)
+    output.value += `\n$ ${line}\n${result}\n`
+  }
+  await scrollToInput()
 }
-onMounted(() => input.value?.focus())
+
+onMounted(() => {
+  input.value?.focus()
+})
+
+onUnmounted(() => {
+  for (const stop of pendingResponses) {
+    stop()
+  }
+})
 </script>
+
 <template>
   <div>
     <pre id="history">{{ output }}</pre>

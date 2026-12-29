@@ -3,4 +3,13 @@ node_modules/
 .output/
 dist/
 .env
+.env.*
+!.env.example
+/.ai/state.md
+/.ai/handoff.md
+/.ai/logs/
+/.ai/cache/
 *.log
+/.codex/config.toml
+/test-results/
+/playwright-report/

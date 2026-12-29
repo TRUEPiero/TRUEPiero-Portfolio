@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { profile } from '~/data/profile'
+
 defineProps<{ classic?: boolean }>()
+
 function printResume() {
   window.print()
 }
 </script>
+
 <template>
   <div>
     <ProfileIntro v-if="classic" />
-    <template v-else
-      ><h2>{{ profile.name }} · {{ profile.role }}</h2>
-      <p>{{ profile.bio }}</p></template
-    >
+    <template v-else>
+      <h2>{{ profile.name }} · {{ profile.role }}</h2>
+      <p>{{ profile.bio }}</p>
+    </template>
     <ProjectList />
     <h2>Стек</h2>
     <div class="row">

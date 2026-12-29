@@ -1,5 +1,7 @@
 import type { Packet } from './simulation'
 
+export const MAX_WAITING_PACKETS = 64
+
 export const services = {
   client: 'Браузер',
   cdn: 'CDN',
@@ -12,7 +14,8 @@ export const services = {
   worker: 'Worker',
 }
 export type Service = keyof typeof services
-const processingTime: Record<Service, number> = {
+
+const PROCESSING_TIME_MS: Record<Service, number> = {
   client: 0,
   cdn: 12,
   gateway: 18,
@@ -31,6 +34,6 @@ export class ServiceNode {
   readonly duration: number
 
   constructor(readonly id: Service) {
-    this.duration = processingTime[id]
+    this.duration = PROCESSING_TIME_MS[id]
   }
 }

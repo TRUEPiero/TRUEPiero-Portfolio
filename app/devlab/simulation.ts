@@ -1,5 +1,8 @@
-import { endpoints, type Endpoint } from '../data/endpoints'
-import { ServiceNode, type Service, services } from './nodes'
+import { endpoints } from '../data/endpoints'
+import { MAX_WAITING_PACKETS, ServiceNode, services } from './nodes'
+
+import type { Endpoint } from '../data/endpoints'
+import type { Service } from './nodes'
 
 type Api = 'api1' | 'api2'
 type Phase = 'forward' | 'lookup' | 'read' | 'write' | 'return' | 'job'
@@ -29,14 +32,20 @@ export class Packet {
 
 type Event = { at: number; packet: Packet; type: 'arrival' | 'processed' }
 type CacheEntry = { data: string; expires: number }
-const paths = Object.keys(endpoints) as Endpoint[]
+type Metrics = { rate: number; latency: number; databaseRate: number; errors: number }
+
+const ENDPOINTS = Object.keys(endpoints) as Endpoint[]
+const SERVICE_IDS = Object.keys(services) as Service[]
+const MAX_MANUAL_REQUESTS = 30
+const MAX_RATE_SAMPLES = 60
+const SECOND_MS = 1000
 
 export class Simulation {
   now = 0
   delay = 120
   ttl = 10
   rate = 0
-  nodes = new Map((Object.keys(services) as Service[]).map((id) => [id, new ServiceNode(id)]))
+  nodes = new Map(SERVICE_IDS.map((id) => [id, new ServiceNode(id)]))
   cache = new Map<Endpoint, CacheEntry>()
   active = new Map<number, Packet>()
   requests: Packet[] = []
@@ -45,20 +54,25 @@ export class Simulation {
   completed = 0
   failed = 0
   jobsDone = 0
+  jobsDropped = 0
   private events: Event[] = []
   private lastId = 0
   private nextApi: Api = 'api1'
   private loadStarted = 0
   private generated = 0
-  private nextSample = 1000
+  private nextSample = SECOND_MS
   private recent: { at: number; elapsed: number; failed: boolean }[] = []
   private reads: number[] = []
 
-  node(id: Service) {
-    return this.nodes.get(id)!
+  node(id: Service): ServiceNode {
+    const node = this.nodes.get(id)
+    if (!node) {
+      throw new Error('В симуляции отсутствует узел ' + id)
+    }
+    return node
   }
 
-  setLoad(rate: number) {
+  setLoad(rate: number): void {
     this.rate = rate
     this.loadStarted = this.now
     this.generated = 0
@@ -66,24 +80,48 @@ export class Simulation {
 
   private get nextRequest() {
     // Считаем от начала серии, чтобы дробные интервалы не накапливали погрешность.
-    if (!this.rate) return Infinity
-    return this.loadStarted + ((this.generated + 1) * 1000) / this.rate
+    if (!this.rate) {
+      return Infinity
+    }
+    return this.loadStarted + ((this.generated + 1) * SECOND_MS) / this.rate
   }
 
-  setService(id: Service, online: boolean) {
+  setService(id: Service, online: boolean): string {
     const node = this.node(id)
-    if (id === 'client') return 'Клиент всегда включён'
+    if (id === 'client') {
+      return 'Клиент всегда включён'
+    }
+    const hasChanged = node.online !== online
     node.online = online
-    if (!online && id === 'redis') this.cache.clear()
-    if (online && id === 'worker') this.startNext(node)
+    if (!online && id === 'redis') {
+      this.cache.clear()
+    }
+    if (hasChanged && id === 'worker') {
+      this.updateWorker(node)
+    }
     return services[id] + (online ? ' запущен' : ' остановлен')
   }
 
-  send(key: Endpoint, manual = true) {
-    const packet = new Packet(++this.lastId, key, this.now, manual)
+  private updateWorker(worker: ServiceNode) {
+    const job = worker.current
+    if (!job) {
+      this.startNext(worker)
+      return
+    }
+    if (!worker.online) {
+      // Задание сохраняет место у обработчика. При запуске назначим новое время завершения.
+      this.events = this.events.filter((event) => event.packet !== job)
+      return
+    }
+    this.startProcessing(worker, job)
+  }
+
+  send(key: Endpoint, manual = true): Packet {
+    this.lastId++
+    const packet = new Packet(this.lastId, key, this.now, manual)
     if (manual) {
       this.requests.unshift(packet)
-      this.requests.length = Math.min(30, this.requests.length)
+      this.requests.length = Math.min(MAX_MANUAL_REQUESTS, this.requests.length)
     }
     this.active.set(packet.id, packet)
     this.travel(packet, 'cdn')
@@ -91,18 +129,25 @@ export class Simulation {
   }
 
   private log(packet: Packet, text: string) {
-    if (packet.manual) packet.log.push(Math.round(this.now - packet.started) + ' мс  ' + text)
+    if (packet.manual) {
+      packet.log.push(Math.round(this.now - packet.started) + ' мс  ' + text)
+    }
   }
 
   // События с одинаковой отметкой времени сохраняют порядок поступления.
   private schedule(event: Event) {
     const index = this.events.findIndex((other) => other.at > event.at)
-    if (index === -1) this.events.push(event)
-    else this.events.splice(index, 0, event)
+    if (index === -1) {
+      this.events.push(event)
+    } else {
+      this.events.splice(index, 0, event)
+    }
   }
 
   private travel(packet: Packet, to: Service) {
-    if (packet.phase !== 'job') packet.route.push(to)
+    if (packet.phase !== 'job') {
+      packet.route.push(to)
+    }
     const end = this.now + this.delay
     packet.hop = { from: packet.node, to, start: this.now, end }
     this.log(packet, services[packet.node] + ' → ' + services[to])
@@ -110,21 +155,40 @@ export class Simulation {
   }
 
   private arrive(packet: Packet) {
-    packet.node = packet.hop!.to
+    if (!packet.hop) {
+      throw new Error('Нет перехода для прибывшего пакета ' + packet.id)
+    }
+    packet.node = packet.hop.to
     packet.hop = undefined
-    if (packet.node === 'client') return this.finish(packet)
+    if (packet.node === 'client') {
+      return this.finish(packet)
+    }
     const node = this.node(packet.node)
-    if (!node.online && node.id !== 'worker') return this.unavailable(packet)
-    if (node.waiting.length >= 64) return this.unavailable(packet, 'Очередь заполнена')
-    if (node.current || !node.online) this.log(packet, services[node.id] + ' · очередь')
+    if (!node.online && node.id !== 'worker') {
+      return this.unavailable(packet)
+    }
+    if (node.waiting.length >= MAX_WAITING_PACKETS) {
+      return this.unavailable(packet, 'Очередь заполнена')
+    }
+    if (node.current || !node.online) {
+      this.log(packet, services[node.id] + ' · очередь')
+    }
     node.waiting.push(packet)
     this.startNext(node)
   }
 
   private startNext(node: ServiceNode) {
-    if (node.current || (!node.online && node.id === 'worker')) return
+    const isWorkerStopped = node.id === 'worker' && !node.online
+    if (node.current || isWorkerStopped) {
+      return
+    }
     const packet = node.waiting.shift()
-    if (!packet) return
+    if (packet) {
+      this.startProcessing(node, packet)
+    }
+  }
+
+  private startProcessing(node: ServiceNode, packet: Packet) {
     node.current = packet
     this.log(packet, services[node.id] + ' · обработка')
     this.schedule({ at: this.now + node.duration, packet, type: 'processed' })
@@ -133,15 +197,18 @@ export class Simulation {
   private processed(packet: Packet) {
     const node = this.node(packet.node)
     node.current = undefined
-    if (!node.online && node.id === 'worker') node.waiting.unshift(packet)
-    else if (!node.online) this.unavailable(packet)
-    else this.dispatch(packet)
+    if (node.online) {
+      this.dispatch(packet)
+    } else {
+      this.unavailable(packet)
+    }
     this.startNext(node)
   }
 
   private unavailable(packet: Packet, reason = 'OFF') {
     this.log(packet, services[packet.node] + ' · ' + reason)
     if (packet.phase === 'job') {
+      this.jobsDropped++
       this.active.delete(packet.id)
       return
     }
@@ -173,32 +240,19 @@ export class Simulation {
   }
 
   private dispatch(packet: Packet) {
-    if (packet.phase === 'return') return this.respond(packet)
+    if (packet.phase === 'return') {
+      return this.respond(packet)
+    }
     switch (packet.node) {
       case 'cdn':
         return this.travel(packet, 'gateway')
-      case 'gateway': {
-        const alternate = this.nextApi === 'api1' ? 'api2' : 'api1'
-        packet.api = this.node(this.nextApi).online ? this.nextApi : alternate
-        if (!this.node(packet.api).online) return this.unavailable(packet, 'Нет доступных API')
-        this.nextApi = packet.api === 'api1' ? 'api2' : 'api1'
-        return this.travel(packet, packet.api)
-      }
+      case 'gateway':
+        return this.routeToApi(packet)
       case 'api1':
       case 'api2':
         return this.handleApi(packet)
-      case 'redis': {
-        if (packet.phase === 'write') {
-          if (this.ttl)
-            this.cache.set(packet.key, { data: packet.data!, expires: this.now + this.ttl * 1000 })
-          this.log(packet, 'Redis · запись')
-        } else {
-          packet.data = this.cache.get(packet.key)?.data
-          packet.cache = packet.data ? 'HIT' : 'MISS'
-          this.log(packet, 'Redis · ' + packet.cache)
-        }
-        return this.travel(packet, packet.api)
-      }
+      case 'redis':
+        return this.handleRedis(packet)
       case 'db':
         this.reads.push(this.now)
         packet.data = JSON.stringify(endpoints[packet.key], null, 2)
@@ -211,6 +265,34 @@ export class Simulation {
     }
   }
 
+  private routeToApi(packet: Packet) {
+    const alternate = this.nextApi === 'api1' ? 'api2' : 'api1'
+    packet.api = this.node(this.nextApi).online ? this.nextApi : alternate
+    if (!this.node(packet.api).online) {
+      return this.unavailable(packet, 'Нет доступных API')
+    }
+    this.nextApi = packet.api === 'api1' ? 'api2' : 'api1'
+    this.travel(packet, packet.api)
+  }
+
+  private handleRedis(packet: Packet) {
+    if (packet.phase === 'write') {
+      if (packet.data === undefined) {
+        throw new Error('Нет данных для записи в кеш для пакета ' + packet.id)
+      }
+      if (this.ttl) {
+        const expires = this.now + this.ttl * SECOND_MS
+        this.cache.set(packet.key, { data: packet.data, expires })
+      }
+      this.log(packet, 'Redis · запись')
+    } else {
+      packet.data = this.cache.get(packet.key)?.data
+      packet.cache = packet.data ? 'HIT' : 'MISS'
+      this.log(packet, 'Redis · ' + packet.cache)
+    }
+    this.travel(packet, packet.api)
+  }
+
   private handleApi(packet: Packet) {
     if (packet.phase === 'forward' && this.node('redis').online) {
       packet.phase = 'lookup'
@@ -221,70 +303,111 @@ export class Simulation {
       packet.phase = 'read'
       return this.travel(packet, 'db')
     }
-    if (packet.phase === 'read' && this.ttl && this.node('redis').online) {
+    const shouldCache = packet.phase === 'read' && this.ttl !== 0 && this.node('redis').online
+    if (shouldCache) {
       packet.phase = 'write'
       return this.travel(packet, 'redis')
     }
     // Запись события аналитики идёт независимо от доставки HTTP-ответа.
-    const job = new Packet(++this.lastId, packet.key, this.now, false)
+    this.enqueueAnalytics(packet)
+    this.respond(packet)
+  }
+
+  private enqueueAnalytics(packet: Packet) {
+    this.lastId++
+    const job = new Packet(this.lastId, packet.key, this.now, false)
     job.node = packet.api
     job.phase = 'job'
     this.active.set(job.id, job)
     this.travel(job, 'queue')
-    this.respond(packet)
   }
 
   private finish(packet: Packet) {
     this.active.delete(packet.id)
     this.completed++
-    if (packet.failure) this.failed++
+    if (packet.failure) {
+      this.failed++
+    }
     packet.finished = this.now
     packet.response = packet.failure
       ? '503 · ' + services[packet.failure] + ' ' + packet.reason
       : '200 OK · ' + packet.cache + '\n' + packet.data
     this.log(packet, packet.failure ? 'Клиент получил 503' : 'Клиент получил 200 OK')
-    this.recent.push({ at: this.now, elapsed: this.now - packet.started, failed: !!packet.failure })
+    this.recent.push({
+      at: this.now,
+      elapsed: this.now - packet.started,
+      failed: packet.failure !== undefined,
+    })
   }
 
-  get metrics() {
+  get metrics(): Metrics {
     const rate = this.recent.length
-    const total = this.recent.reduce((sum, item) => sum + item.elapsed, 0)
+    const totalMs = this.recent.reduce((sum, item) => sum + item.elapsed, 0)
     return {
       rate,
-      latency: rate ? Math.round(total / rate) : 0,
+      latency: rate ? Math.round(totalMs / rate) : 0,
       databaseRate: this.reads.length,
       errors: this.recent.filter((item) => item.failed).length,
     }
   }
 
-  get nextEvent() {
+  get nextEvent(): number {
     return Math.min(this.events[0]?.at ?? Infinity, this.nextRequest, this.nextSample)
   }
 
   private moveClock(time: number) {
     this.now = time
-    for (const [key, item] of this.cache) if (item.expires <= time) this.cache.delete(key)
-    while (this.recent.length && this.recent[0]!.at <= time - 1000) this.recent.shift()
-    while (this.reads.length && this.reads[0]! <= time - 1000) this.reads.shift()
+    for (const [key, item] of this.cache) {
+      if (item.expires <= time) {
+        this.cache.delete(key)
+      }
+    }
+    const cutoffMs = time - SECOND_MS
+    while (this.recent[0] && this.recent[0].at <= cutoffMs) {
+      this.recent.shift()
+    }
+    while (this.reads[0] !== undefined && this.reads[0] <= cutoffMs) {
+      this.reads.shift()
+    }
   }
 
-  advance(milliseconds: number) {
+  private generateRequest() {
+    const key = ENDPOINTS[this.generated % ENDPOINTS.length]
+    if (key === undefined) {
+      throw new Error('Для генератора нагрузки не заданы маршруты')
+    }
+    const request = this.send(key, false)
+    if (this.sampleId === undefined || !this.active.has(this.sampleId)) {
+      this.sampleId = request.id
+    }
+    this.generated++
+  }
+
+  private sampleRate() {
+    this.history.push(this.metrics.rate)
+    if (this.history.length > MAX_RATE_SAMPLES) {
+      this.history.shift()
+    }
+    this.nextSample += SECOND_MS
+  }
+
+  advance(milliseconds: number): void {
     const target = this.now + milliseconds
     while (this.nextEvent <= target) {
       this.moveClock(this.nextEvent)
-      if (this.events[0]?.at === this.now) {
-        const { packet, type } = this.events.shift()!
-        if (type === 'arrival') this.arrive(packet)
-        else this.processed(packet)
+      // При совпадении времени сначала обрабатываем пакеты, затем нагрузку и замер.
+      const event = this.events[0]
+      if (event?.at === this.now) {
+        this.events.shift()
+        if (event.type === 'arrival') {
+          this.arrive(event.packet)
+        } else {
+          this.processed(event.packet)
+        }
       } else if (this.nextRequest === this.now) {
-        const request = this.send(paths[this.generated % paths.length]!, false)
-        if (this.sampleId === undefined || !this.active.has(this.sampleId))
-          this.sampleId = request.id
-        this.generated++
+        this.generateRequest()
       } else {
-        this.history.push(this.metrics.rate)
-        if (this.history.length > 60) this.history.shift()
-        this.nextSample += 1000
+        this.sampleRate()
       }
     }
     this.moveClock(target)

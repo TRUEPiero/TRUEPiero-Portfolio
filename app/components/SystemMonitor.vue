@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { useLab } from '~/devlab/session'
+
 const { state: simulation } = useLab()
 const { open } = useDesktop()
+
+const sampleSpacing = 10
+const chartBaseline = 82
+const maxChartRate = 80
+
 const stats = computed(() => {
   const state = simulation.value
   const metrics = state.metrics
@@ -15,14 +21,21 @@ const stats = computed(() => {
     'Ответов всего': state.completed,
     'Ошибок всего': state.failed,
     'Задач выполнено': state.jobsDone,
+    'Задач потеряно': state.jobsDropped,
   }
 })
+
 const points = computed(() =>
   simulation.value.history
-    .map((rate, index) => [index * 10, 82 - Math.min(80, rate)].join(','))
+    .map((rate, index) => {
+      const x = index * sampleSpacing
+      const y = chartBaseline - Math.min(maxChartRate, rate)
+      return `${x},${y}`
+    })
     .join(' '),
 )
 </script>
+
 <template>
   <div>
     <h2>Монитор симуляции</h2>

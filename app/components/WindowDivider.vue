@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePlacement } from '~/composables/usePlacement'
+import { stopMotion } from '~/utils/window-motion'
 import { minWindowWidth, splitWindows } from '~/utils/window-placement'
 
 const { area, ratio, boxes, members, save, sideOf, offer } = usePlacement()
@@ -21,6 +22,11 @@ function begin(event: PointerEvent) {
 }
 
 function setEdge(position: number) {
+  for (const id of Object.values(members.value)) {
+    if (id) {
+      stopMotion(id)
+    }
+  }
   const width = area.value.width
   ratio.value = splitWindows(width, position).right.x / width
 }

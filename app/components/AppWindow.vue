@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
+import { startMotion, stopMotion } from '~/utils/window-motion'
 import { parseGeometry, readSetting, writeSetting } from '~/utils/window-settings'
 
 import type { AppId } from '~/data/apps'
@@ -17,7 +18,7 @@ type Geometry = {
 
 const props = defineProps<{ id: AppId; narrow: boolean }>()
 
-const { windows, focus, minimized, minimize, close, classic } = useDesktop()
+const { windows, focus, minimized, leaving, minimize, close, classic } = useDesktop()
 const { pin, boxes, area: workspace, sideOf, detach } = usePlacement()
 const side = computed(() => sideOf(props.id))
 const storageKey = 'win' + props.id
@@ -33,21 +34,24 @@ const maximizeButton = ref<HTMLButtonElement>()
 const isMaximized = ref(false)
 const left = ref(0)
 const top = ref(0)
-let dragOffset: { x: number; y: number } | undefined
+type Point = { x: number; y: number }
+let drag: { start: Point; relative?: Point; offset?: Point } | undefined
 let gesture: (Geometry & { pointerId: number }) | undefined
 let hasRestoredGeometry = false
 
 const sizeAction = computed(() => (isMaximized.value ? 'Восстановить размер' : 'Развернуть'))
 const isMinimized = computed(() => minimized.value.includes(props.id))
+const isLeaving = computed(() => leaving.value.includes(props.id))
 const isNormal = computed(() => !classic.value && !isMaximized.value && !isMinimized.value)
 const frameStyle = computed(() => ({
   left: left.value + 'px',
   top: top.value + 'px',
-  zIndex: windows.value.indexOf(props.id) + 1,
+  zIndex: isLeaving.value ? windows.value.length + 1 : windows.value.indexOf(props.id) + 1,
 }))
 
 function toggleSize() {
   if (innerWidth > mobileMaxWidthPx) {
+    startMotion(props.id, 'resize')
     detach(props.id)
     isMaximized.value = !isMaximized.value
   }
@@ -105,6 +109,9 @@ function beginGesture(event: PointerEvent) {
     return
   }
 
+  if (event.target === element) {
+    stopMotion(props.id)
+  }
   gesture = { pointerId: event.pointerId, ...geometry(element) }
 }
 
@@ -122,7 +129,7 @@ function findSnapTarget(event: PointerEvent, area: HTMLElement): SnapTarget | un
 }
 
 function clearDrag() {
-  dragOffset = undefined
+  drag = undefined
   snapPreview.value = undefined
 }
 
@@ -133,7 +140,7 @@ function finishGesture(event: PointerEvent) {
 
   const start = gesture
   const target = snapPreview.value
-  const wasDragging = dragOffset !== undefined
+  const wasDragging = drag !== undefined
   gesture = undefined
   clearDrag()
   const element = frame.value
@@ -144,6 +151,7 @@ function finishGesture(event: PointerEvent) {
       top.value = start.y
     }
     if (event.type === 'pointerup' && isNormalDesktopWindow()) {
+      startMotion(props.id, 'snap')
       detach(props.id)
       isMaximized.value = true
     }
@@ -181,8 +189,8 @@ watch(
   { flush: 'sync' },
 )
 
-watch(isMinimized, (hidden) => {
-  if (hidden) {
+watch([isMinimized, isLeaving], ([hidden, exiting]) => {
+  if (hidden || exiting) {
     detach(props.id)
   }
 })
@@ -212,16 +220,40 @@ function startDrag(event: PointerEvent) {
   }
 
   title.setPointerCapture(event.pointerId)
-  dragOffset = { x: event.clientX - left.value, y: event.clientY - top.value }
+  drag = { start: { x: event.clientX, y: event.clientY } }
+  if (frame.value && getComputedStyle(frame.value).transform !== 'none') {
+    const visible = title.getBoundingClientRect()
+    drag.relative = {
+      x: (event.clientX - visible.left) / visible.width,
+      y: (event.clientY - visible.top) / visible.height,
+    }
+  }
 }
 
 function move(event: PointerEvent) {
-  if (!dragOffset || gesture?.pointerId !== event.pointerId || !isNormalDesktopWindow()) {
+  if (!drag || gesture?.pointerId !== event.pointerId || !isNormalDesktopWindow()) {
     return
+  }
+  if (!drag.offset) {
+    const { start, relative } = drag
+    if (event.clientX === start.x && event.clientY === start.y) {
+      return
+    }
+    stopMotion(props.id)
+    let grab = start
+    // После снятия масштаба находим ту же точку в заголовке обычного размера.
+    if (relative && event.currentTarget instanceof HTMLElement) {
+      const title = event.currentTarget.getBoundingClientRect()
+      grab = {
+        x: title.left + relative.x * title.width,
+        y: title.top + relative.y * title.height,
+      }
+    }
+    drag.offset = { x: grab.x - left.value, y: grab.y - top.value }
   }
   const area = frame.value?.parentElement
   snapPreview.value = area ? findSnapTarget(event, area) : undefined
-  place(event.clientX - dragOffset.x, event.clientY - dragOffset.y)
+  place(event.clientX - drag.offset.x, event.clientY - drag.offset.y)
 }
 
 function fit() {
@@ -278,12 +310,12 @@ onUnmounted(() => {
 
 <template>
   <section
-    v-show="!isMinimized"
+    v-show="!isMinimized || isLeaving"
     ref="frame"
     tabindex="-1"
     :data-id="id"
     :aria-label="apps[id].title"
-    :class="{ full: isMaximized, pinned: side }"
+    :class="{ full: isMaximized, pinned: side, leaving: isLeaving }"
     :style="frameStyle"
     @pointerdown.capture="beginGesture"
     @focusin="focus(id)"
@@ -321,6 +353,10 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.leaving {
+  pointer-events: none;
+}
+
 .pinned {
   resize: none;
 }

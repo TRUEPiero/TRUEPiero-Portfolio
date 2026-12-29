@@ -1,8 +1,12 @@
+import { startMotion } from '~/utils/window-motion'
+
 import type { AppId } from '~/data/apps'
 
 export function useDesktop() {
   const windows = useState<AppId[]>('windows', () => ['home'])
   const minimized = useState<AppId[]>('minimized', () => [])
+  const leaving = useState<AppId[]>('leaving', () => [])
+  const launches = useState<Partial<Record<AppId, number>>>('launches', () => ({}))
   const classic = useState('classic', () => false)
   const light = useState('light', () => false)
   const blue = useState('blue', () => false)
@@ -33,19 +37,35 @@ export function useDesktop() {
     target?.focus({ preventScroll: true })
   }
 
-  function open(id: AppId) {
+  function open(id: AppId, source?: Element) {
+    if (!windows.value.includes(id)) {
+      startMotion(id, 'open', source)
+      // Новый ключ заменяет закрытое окно, даже если его выход ещё не завершён.
+      launches.value[id] = (launches.value[id] ?? 0) + 1
+    } else if (minimized.value.includes(id)) {
+      startMotion(id, 'restore')
+    }
     classic.value = false
     minimized.value = minimized.value.filter((key) => key !== id)
     focus(id)
     void focusActive(id)
   }
 
+  function exit(id: AppId, kind: 'close' | 'minimize') {
+    leaving.value.push(id)
+    startMotion(id, kind, undefined, () => {
+      leaving.value = leaving.value.filter((key) => key !== id)
+    })
+  }
+
   function minimize(id: AppId) {
+    exit(id, 'minimize')
     minimized.value.push(id)
     void focusActive(id)
   }
 
   function close(id: AppId) {
+    exit(id, 'close')
     windows.value = windows.value.filter((key) => key !== id)
     minimized.value = minimized.value.filter((key) => key !== id)
     void focusActive(id)
@@ -53,6 +73,8 @@ export function useDesktop() {
 
   return {
     windows,
+    launches,
+    leaving,
     minimized,
     active,
     classic,

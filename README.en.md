@@ -20,6 +20,7 @@ PieroOS is TRUEPiero’s interactive portfolio. Explore the developer’s projec
 
 - Open Profile to see the tech stack, visit GitHub or send an email.
 - Drag shortcuts to reposition them. Use the desktop menu to reset shortcuts or open settings. To open the menu, right-click the background or press Shift+F10 with the desktop focused.
+- Windows open from the selected shortcut or dock icon, minimize to the dock icon and return from there. On phones, windows don’t travel across the screen. Enabling reduced motion in your system settings turns off these transitions.
 - On screens wider than 760 px, drag a title bar to either side to fill half the desktop or to the top to maximize. Release when the preview appears. To snap the active window without dragging, choose “Закрепить слева” (Snap left) or “Закрепить справа” (Snap right) from the desktop menu.
 - Cards for other open windows, including minimized ones, appear directly over the wallpaper on the free half of the desktop. Select a card or dismiss the picker by pressing Escape or clicking anywhere outside the cards.
 - Drag the inner edge of a snapped window to adjust its width. If two windows are paired, both resize together. Use Tab to focus the divider and the arrow keys to move it.

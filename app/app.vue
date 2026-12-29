@@ -14,6 +14,7 @@ import TerminalView from '~/components/TerminalView.vue'
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
 import { createLab, labKey } from '~/devlab/session'
+import { reducedMotion, startMotion, stopAllMotion } from '~/utils/window-motion'
 import { readSetting, writeSetting } from '~/utils/window-settings'
 
 import type { Component } from 'vue'
@@ -32,8 +33,19 @@ const views = {
   settings: DesktopSettings,
 } satisfies Record<AppId, Component>
 
-const { windows, minimized, active, classic, light, blue, message, open, focusActive } =
-  useDesktop()
+const {
+  windows,
+  launches,
+  minimized,
+  leaving,
+  active,
+  classic,
+  light,
+  blue,
+  message,
+  open,
+  focusActive,
+} = useDesktop()
 const wallpaper = useWallpaper(classic)
 const isNarrow = ref(false)
 const { offer } = usePlacement()
@@ -43,6 +55,7 @@ const dialog = ref<HTMLDialogElement>()
 const query = ref('')
 
 let mobileLayout: MediaQueryList
+let motionPreference: MediaQueryList
 let clockTimer: ReturnType<typeof setInterval>
 let toastTimer: ReturnType<typeof setTimeout>
 
@@ -121,12 +134,19 @@ watch(message, (text) => {
 })
 
 onMounted(() => {
+  motionPreference = window.matchMedia(reducedMotion)
+  motionPreference.addEventListener('change', stopAllMotion)
+  window.addEventListener('resize', stopAllMotion)
+  watch(classic, stopAllMotion)
   mobileLayout = window.matchMedia('(max-width: 760px)')
   updateLayout()
   mobileLayout.addEventListener('change', updateLayout)
 
   // Прямые ссылки меняют стартовый экран, но не сохранённый режим просмотра.
   restorePreferences()
+  if (!classic.value && active.value === 'home') {
+    startMotion('home', 'open')
+  }
   watch(classic, (value) => writeSetting('view', value ? 'cv' : 'os'))
   watch(light, (value) => writeSetting('light', value ? '1' : '0'))
   watch(blue, (value) => writeSetting('blue', value ? '1' : '0'))
@@ -137,6 +157,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopAllMotion()
+  motionPreference.removeEventListener('change', stopAllMotion)
+  window.removeEventListener('resize', stopAllMotion)
   mobileLayout.removeEventListener('change', updateLayout)
   clearInterval(clockTimer)
   clearTimeout(toastTimer)
@@ -176,12 +199,12 @@ onUnmounted(() => {
     <main v-show="!classic" id="desk" :class="{ choosing }">
       <DesktopShortcuts :inert="choosing" />
       <div id="windows">
-        <template v-for="(view, id) in views" :key="id">
+        <template v-for="(view, id) in views" :key="id + (launches[id] ?? 0)">
           <AppWindow
-            v-if="windows.includes(id)"
+            v-if="windows.includes(id) || leaving.includes(id)"
             :id="id"
             :narrow="isNarrow"
-            :inert="(isNarrow || choosing) && active !== id"
+            :inert="leaving.includes(id) || ((isNarrow || choosing) && active !== id)"
           >
             <component :is="view" />
           </AppWindow>

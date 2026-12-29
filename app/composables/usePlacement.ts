@@ -1,3 +1,4 @@
+import { startMotion } from '~/utils/window-motion'
 import { splitWindows } from '~/utils/window-placement'
 import { writeSetting } from '~/utils/window-settings'
 
@@ -37,8 +38,9 @@ export function usePlacement() {
   }
 
   function pin(id: AppId, side: Side, suggest: boolean) {
-    ratio.value = 0.5
+    startMotion(id, 'snap')
     members.value = { [side]: id }
+    ratio.value = 0.5
     const opposite = side === 'left' ? 'right' : 'left'
     offer.value = suggest ? opposite : null
     save(side)

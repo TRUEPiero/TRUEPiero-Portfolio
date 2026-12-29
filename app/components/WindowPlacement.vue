@@ -2,10 +2,11 @@
 import WindowDivider from '~/components/WindowDivider.vue'
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
+import { showOptions, startMotion, stopMotion } from '~/utils/window-motion'
 
 import type { AppId } from '~/data/apps'
 
-const { windows, active, open, focusActive } = useDesktop()
+const { windows, minimized, active, open, focusActive } = useDesktop()
 const { members, offer, boxes, area, save, sideOf } = usePlacement()
 const panel = ref<HTMLElement>()
 const candidates = computed(() => windows.value.filter((id) => !sideOf(id)).reverse())
@@ -33,6 +34,9 @@ function choose(id: AppId) {
   if (!side) {
     return
   }
+  if (!minimized.value.includes(id)) {
+    startMotion(id, 'snap')
+  }
   members.value[side] = id
   offer.value = null
   save(side)
@@ -50,9 +54,11 @@ watch(panel, (element, _, cleanup) => {
     return
   }
   element.querySelector('button')?.focus()
+  showOptions(element)
   document.addEventListener('pointerdown', outside, true)
   document.addEventListener('focusin', outside)
   cleanup(() => {
+    stopMotion('picker')
     document.removeEventListener('pointerdown', outside, true)
     document.removeEventListener('focusin', outside)
   })

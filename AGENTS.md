@@ -14,7 +14,7 @@
 
 В корне проекта используй Node.js 24.24 и Bun 1.2.18. Установи зависимости через `bun install --frozen-lockfile`. Команда `bun run dev` запускает локальный сервер.
 
-Проверь `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun test` и `openspec validate --all --strict`. Для интерактивной проверки предпочитай Kitesurf. Для автоматических проверок установи Chromium по README. Команда `bun run test:e2e` заново собирает корневую версию сайта. Команда `bun run generate:pages` заменяет её сборкой для GitHub Pages. Укажи фактические результаты, браузеры и непроверенные сценарии.
+Проверь `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun test` и `openspec validate --all --strict`. Для интерактивной проверки предпочитай Kitesurf. Для автоматических проверок установи Chromium по README. Команда `bun run test:e2e` выполняет `bun run generate:pages` и проверяет сборку в корне сайта (`/`). Укажи фактические результаты, браузеры и непроверенные сценарии.
 
 ## Выпуск
 

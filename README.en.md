@@ -27,8 +27,8 @@ PieroOS is TRUEPiero’s interactive portfolio. Explore the developer’s projec
 Install Node.js 24.24 and Bun 1.2.18. You’ll need Git to clone the repository.
 
 ```sh
-git clone https://github.com/TRUEPiero/TRUEPiero-Portfolio.git
-cd TRUEPiero-Portfolio
+git clone https://github.com/TRUEPiero/truepiero.github.io.git
+cd truepiero.github.io
 bun install --frozen-lockfile
 bun run dev
 ```
@@ -53,24 +53,11 @@ bun run playwright install chromium --no-shell
 bun run test:e2e
 ```
 
-> [!IMPORTANT]
-> `bun run test:e2e` regenerates the site in `.output/public` for the root path `/`. To build for GitHub Pages after testing, run `bun run generate:pages`.
-
 ## GitHub Pages
 
-To test the production path locally, run these commands in PowerShell:
+The site is served at [https://truepiero.github.io/](https://truepiero.github.io/) with the base path `/`. Run `bun run generate:pages` to build the static site in `.output/public`. The command `bun run test:e2e` builds the same site and tests it in Chromium. Neither command publishes the site.
 
-```powershell
-bun run generate:pages
-bun exec 'PLAYWRIGHT_BASE_PATH=/TRUEPiero-Portfolio/ bun run playwright test'
-```
-
-Run `bun run generate:pages` to generate the static site in `.output/public` with the base path `/TRUEPiero-Portfolio/`. This local build does not publish the site.
-
-The [GitHub Pages workflow](.github/workflows/pages.yml) checks pull requests targeting `main` and pushes to `main`. It runs Chromium against the generated site under the repository path. Deployment requires a manual run (`workflow_dispatch`) from `main`.
-
-> [!IMPORTANT]
-> After the workflow has reached `main`, complete these steps only when you are ready to publish the portfolio publicly.
+The [GitHub Pages workflow](.github/workflows/pages.yml) checks pull requests targeting `main` and pushes to `main`. Only a manual run from `main` deploys the tested build.
 
 1. In the repository, open **Settings → Pages** and select **GitHub Actions** under **Source**.
 2. To deploy, open **Actions → GitHub Pages → Run workflow**, select the `main` branch and click **Run workflow**.

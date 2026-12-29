@@ -1,5 +1,7 @@
 import { nextTick } from 'vue'
 
+import { isMobileLayout } from './mobile-layout'
+
 import type { AppId } from '~/data/apps'
 
 const duration = { open: 220, restore: 210, minimize: 190, close: 140, resize: 200, snap: 160 }
@@ -75,7 +77,7 @@ export function startMotion(
   const element = frame(id)
   const before = kind === 'open' && !running.has(id) ? undefined : bounds(element)
   const opacity = element ? Number(getComputedStyle(element).opacity) : 1
-  const narrow = matchMedia('(max-width: 760px)').matches
+  const narrow = isMobileLayout()
   let icon: DOMRect | undefined
   if (!narrow && kind === 'open') {
     icon = bounds(source)

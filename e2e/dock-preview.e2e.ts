@@ -244,41 +244,45 @@ test('D6. Сдвиг границы закрывает миниатюру и о�
   await expectNoPreview(page)
 })
 
-test('D7. При нехватке места значок активирует окно без миниатюры', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 183 })
-  const home = icon(page, 'home')
-  await icon(page, 'projects').click()
-  await expect(page.locator('[data-id=projects]')).toBeFocused()
+test.describe('Низкий экран с мышью', () => {
+  test.use({ hasTouch: false })
 
-  await home.hover()
+  test('D7. При нехватке места значок активирует окно без миниатюры', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 183 })
+    const home = icon(page, 'home')
+    await icon(page, 'projects').click()
+    await expect(page.locator('[data-id=projects]')).toBeFocused()
 
-  await expectNoPreview(page)
+    await home.hover()
 
-  await home.click()
+    await expectNoPreview(page)
 
-  await expect(page.locator('[data-id=home]')).toBeFocused()
-  await expect(preview(page)).toHaveCount(0)
-})
+    await home.click()
 
-test('D7. Крайние значки, низкий экран и светлая тема', async ({ page }) => {
-  await page.setViewportSize({ width: 761, height: 260 })
-  await icon(page, 'settings').click()
-  await page.getByLabel('Светлые окна').check()
-  await expect(page.locator('body')).toHaveClass(/light/)
-  const card = preview(page)
+    await expect(page.locator('[data-id=home]')).toBeFocused()
+    await expect(preview(page)).toHaveCount(0)
+  })
 
-  for (const id of ['home', 'settings']) {
-    await icon(page, id).hover()
+  test('D7. Крайние значки, низкий экран и светлая тема', async ({ page }) => {
+    await page.setViewportSize({ width: 761, height: 260 })
+    await icon(page, 'settings').click()
+    await page.getByLabel('Светлые окна').check()
+    await expect(page.locator('body')).toHaveClass(/light/)
+    const card = preview(page)
 
-    await expect(card).toBeVisible()
-    const box = await bounds(card)
-    expect(box.x).toBeGreaterThanOrEqual(12)
-    expect(box.x + box.width).toBeLessThanOrEqual(761 - 12)
-    expect(box.y).toBeGreaterThanOrEqual(12)
-    expect(box.y + box.height).toBeLessThanOrEqual((await bounds(page.locator('nav'))).y - 12)
-    await expect(card).toHaveCSS('background-color', 'rgb(226, 238, 232)')
-    expect(await card.evaluate((element) => element.getAnimations().length)).toBe(0)
-  }
+    for (const id of ['home', 'settings']) {
+      await icon(page, id).hover()
+
+      await expect(card).toBeVisible()
+      const box = await bounds(card)
+      expect(box.x).toBeGreaterThanOrEqual(12)
+      expect(box.x + box.width).toBeLessThanOrEqual(761 - 12)
+      expect(box.y).toBeGreaterThanOrEqual(12)
+      expect(box.y + box.height).toBeLessThanOrEqual((await bounds(page.locator('nav'))).y - 12)
+      await expect(card).toHaveCSS('background-color', 'rgb(226, 238, 232)')
+      expect(await card.evaluate((element) => element.getAnimations().length)).toBe(0)
+    }
+  })
 })
 
 test('D8. На сенсорном и узком экране достаточно одного нажатия', async ({ page }) => {

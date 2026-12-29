@@ -1,3 +1,4 @@
+import { isMobileLayout } from '~/utils/mobile-layout'
 import { startMotion } from '~/utils/window-motion'
 
 import type { AppId } from '~/data/apps'
@@ -35,6 +36,9 @@ export function useDesktop() {
     const frame = document.querySelector<HTMLElement>(`#windows [data-id="${id}"]`)
     const target = frame?.querySelector<HTMLInputElement>('#cmd') ?? frame
     target?.focus({ preventScroll: true })
+    if (target?.id === 'cmd' && isMobileLayout()) {
+      target.scrollIntoView({ block: 'nearest' })
+    }
   }
 
   function open(id: AppId, source?: Element) {
@@ -44,6 +48,8 @@ export function useDesktop() {
       launches.value[id] = (launches.value[id] ?? 0) + 1
     } else if (minimized.value.includes(id)) {
       startMotion(id, 'restore')
+    } else if (active.value !== id && isMobileLayout()) {
+      startMotion(id, 'open')
     }
     classic.value = false
     minimized.value = minimized.value.filter((key) => key !== id)
@@ -58,17 +64,24 @@ export function useDesktop() {
     })
   }
 
+  function revealPrevious(id: AppId) {
+    if (active.value && isMobileLayout()) {
+      startMotion(active.value, 'open')
+    }
+    void focusActive(id)
+  }
+
   function minimize(id: AppId) {
     exit(id, 'minimize')
     minimized.value.push(id)
-    void focusActive(id)
+    revealPrevious(id)
   }
 
   function close(id: AppId) {
     exit(id, 'close')
     windows.value = windows.value.filter((key) => key !== id)
     minimized.value = minimized.value.filter((key) => key !== id)
-    void focusActive(id)
+    revealPrevious(id)
   }
 
   return {

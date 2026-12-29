@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
+import { isMobileLayout } from '~/utils/mobile-layout'
 import { startMotion, stopMotion } from '~/utils/window-motion'
 import { rememberViewport } from '~/utils/window-preview'
 import { parseGeometry, readSetting, writeSetting } from '~/utils/window-settings'
@@ -23,7 +24,6 @@ const { windows, focus, minimized, leaving, minimize, close, classic } = useDesk
 const { pin, boxes, area: workspace, sideOf, detach } = usePlacement()
 const side = computed(() => sideOf(props.id))
 const storageKey = 'win' + props.id
-const mobileMaxWidthPx = 760
 const cascadeStepPx = 18
 const cascadePositions = 4
 const snapThresholdPx = 12
@@ -52,7 +52,7 @@ const frameStyle = computed(() => ({
 }))
 
 function toggleSize() {
-  if (innerWidth > mobileMaxWidthPx) {
+  if (!isMobileLayout()) {
     startMotion(props.id, 'resize')
     detach(props.id)
     isMaximized.value = !isMaximized.value
@@ -60,7 +60,7 @@ function toggleSize() {
 }
 
 function isNormalDesktopWindow() {
-  return isNormal.value && !props.narrow && innerWidth > mobileMaxWidthPx
+  return isNormal.value && !props.narrow && !isMobileLayout()
 }
 
 function place(x: number, y: number) {

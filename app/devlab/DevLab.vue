@@ -90,7 +90,7 @@ function formatLog(request: Packet) {
       <span class="space" />
       <button @click="$emit('monitor')">Монитор ↗</button>
     </div>
-    <div class="row">
+    <div class="row commands">
       <select v-model="path" aria-label="Маршрут">
         <option v-for="(_, key) in endpoints" :key="key" :value="key">GET /api/{{ key }}</option>
       </select>
@@ -223,6 +223,79 @@ button:disabled {
   line-height: 1.55;
 }
 @container (max-width:720px) {
+  .sliders,
+  .trace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width:570px) {
+  .modes,
+  .commands {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    font-size: 12px;
+  }
+  .modes {
+    margin-bottom: 4px;
+  }
+  .modes span,
+  .commands .space {
+    display: none;
+  }
+  .modes label {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .commands select:first-child {
+    grid-column: span 2;
+  }
+  .commands small {
+    text-align: center;
+  }
+  button,
+  select {
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px;
+  }
+}
+@container mobile-lab (width >= 600px) and (height <= 320px) {
+  .lab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(42%, 340px);
+    /* Свободное место под высокой схемой отдаём последней строке с журналом или подсказкой. */
+    grid-template-rows: repeat(6, auto) 1fr;
+    column-gap: 10px;
+    align-items: start;
+  }
+  .modes {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  .commands {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1fr 0.9fr 0.9fr;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .commands .space {
+    display: none;
+  }
+  .commands select:first-child,
+  #send {
+    grid-column: span 2;
+  }
+  .commands small {
+    text-align: center;
+  }
+  .modes button,
+  .commands button,
+  .commands select {
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px;
+  }
   .sliders,
   .trace {
     grid-template-columns: minmax(0, 1fr);

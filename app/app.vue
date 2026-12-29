@@ -7,13 +7,16 @@ import DesktopSettings from '~/components/DesktopSettings.vue'
 import DesktopShortcuts from '~/components/DesktopShortcuts.vue'
 import FileViewer from '~/components/FileViewer.vue'
 import LabWindow from '~/components/LabWindow.vue'
+import MobileSwitcher from '~/components/MobileSwitcher.vue'
 import ProfileIntro from '~/components/ProfileIntro.vue'
 import ProjectList from '~/components/ProjectList.vue'
 import SystemMonitor from '~/components/SystemMonitor.vue'
 import TerminalView from '~/components/TerminalView.vue'
+import { useMobileViewport } from '~/composables/useMobileViewport'
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
 import { createLab, labKey } from '~/devlab/session'
+import { mobileQuery } from '~/utils/mobile-layout'
 import { reducedMotion, startMotion, stopAllMotion } from '~/utils/window-motion'
 import { readSetting, writeSetting } from '~/utils/window-settings'
 
@@ -48,9 +51,11 @@ const {
 } = useDesktop()
 const wallpaper = useWallpaper(classic)
 const isNarrow = ref(false)
+const viewport = useMobileViewport(isNarrow)
 const { offer } = usePlacement()
 const choosing = computed(() => !isNarrow.value && !classic.value && Boolean(offer.value))
 const clock = ref('')
+const switcher = ref<InstanceType<typeof MobileSwitcher>>()
 const dialog = ref<HTMLDialogElement>()
 const query = ref('')
 
@@ -62,6 +67,9 @@ let toastTimer: ReturnType<typeof setTimeout>
 const isLabVisible = computed(() => {
   if (classic.value) {
     return false
+  }
+  if (isNarrow.value) {
+    return !!active.value && LAB_CONSUMERS.includes(active.value)
   }
   return LAB_CONSUMERS.some((id) => windows.value.includes(id) && !minimized.value.includes(id))
 })
@@ -91,6 +99,8 @@ function openSearch() {
   if (dialog.value?.open) {
     return
   }
+  // showModal запоминает текущий элемент для возврата фокуса.
+  switcher.value?.dismiss()
   query.value = ''
   dialog.value?.showModal()
 }
@@ -138,7 +148,7 @@ onMounted(() => {
   motionPreference.addEventListener('change', stopAllMotion)
   window.addEventListener('resize', stopAllMotion)
   watch(classic, stopAllMotion)
-  mobileLayout = window.matchMedia('(max-width: 760px)')
+  mobileLayout = window.matchMedia(mobileQuery)
   updateLayout()
   mobileLayout.addEventListener('change', updateLayout)
 
@@ -168,7 +178,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div>
+  <div :style="viewport">
     <canvas ref="wallpaper" aria-hidden="true" />
     <header>
       <button class="brand" @click="open('home')">
@@ -211,6 +221,7 @@ onUnmounted(() => {
         </template>
         <WindowPlacement v-if="!classic && !isNarrow" />
       </div>
+      <MobileSwitcher v-if="isNarrow && !classic" ref="switcher" />
       <DesktopDock :disabled="isNarrow || classic || choosing" />
     </main>
     <ClassicView v-show="classic" id="classic" />

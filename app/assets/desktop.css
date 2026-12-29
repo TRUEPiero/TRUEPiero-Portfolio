@@ -486,16 +486,31 @@ input[type='range'] {
   width: 100px;
   vertical-align: middle;
 }
-@media (max-width: 760px) {
-  aside,
+@media (max-width: 760px), (pointer: coarse) and (max-width: 960px) and (max-height: 500px) {
+  :root {
+    --view-top: 0px;
+    --view-bottom: 0px;
+    --dock-bottom: max(4px, env(safe-area-inset-bottom));
+    --dock-height: 52px;
+    --handle-height: 40px;
+    --workspace-top: calc(44px + env(safe-area-inset-top));
+    --workspace-bottom: calc(var(--dock-height) + var(--handle-height) + var(--dock-bottom));
+    --left: max(4px, env(safe-area-inset-left));
+    --right: max(4px, env(safe-area-inset-right));
+  }
+  #desk > aside,
   kbd,
   #pulse {
     display: none;
   }
   header {
     gap: 4px;
-    padding: 0 6px;
+    height: var(--workspace-top);
+    padding: env(safe-area-inset-top) var(--right) 0 var(--left);
     font: 12px system-ui;
+  }
+  header button {
+    min-height: 40px;
   }
   .search-trigger svg {
     display: none;
@@ -511,14 +526,48 @@ input[type='range'] {
   nav button + button::before {
     display: none;
   }
-  section {
+  #windows > section {
     inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
     resize: none;
   }
   #windows {
-    inset: 45px 5px 78px;
+    inset: max(var(--workspace-top), var(--view-top)) var(--right)
+      max(var(--workspace-bottom), var(--view-bottom)) var(--left);
+  }
+  #windows > section[inert]:not(.leaving) {
+    visibility: hidden;
+  }
+  .title {
+    cursor: default;
+    padding: 0 16px;
+    font-weight: 600;
+  }
+  .controls button {
+    width: 40px;
+    height: 40px;
+    outline-offset: -3px;
+  }
+  #toast {
+    top: auto;
+    bottom: var(--workspace-bottom);
+  }
+  #classic {
+    inset: var(--workspace-top) var(--right) env(safe-area-inset-bottom) var(--left);
+  }
+  dialog {
+    inset-block: var(--view-top) var(--view-bottom);
+    max-height: calc(100dvh - var(--view-top) - var(--view-bottom) - 16px);
+  }
+  .search-bar {
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+  }
+  #cmd,
+  .search-bar input {
+    font-size: 16px;
   }
   .hero,
   .grid {
@@ -534,16 +583,35 @@ input[type='range'] {
   }
   nav {
     gap: 0;
-    bottom: 6px;
-    padding: 4px;
+    height: var(--dock-height);
+    bottom: var(--dock-bottom);
+    padding: 3px;
+  }
+  nav button {
+    width: clamp(40px, 13vw, 44px);
+    height: 44px;
+    padding: 0;
+    flex: none;
+    outline-offset: -2px;
+  }
+  nav button:hover {
+    transform: none;
   }
   nav .icon {
-    width: min(9vw, 43px);
-    height: min(9vw, 43px);
+    width: 100%;
+    height: 100%;
     border-radius: 10px;
   }
   .content {
     padding: 15px;
+  }
+  [data-id='lab'] .content {
+    container: mobile-lab / size;
+    padding: 8px;
+  }
+  .diagram-scroll {
+    max-width: 340px;
+    margin-inline: auto;
   }
   .card {
     margin-bottom: 8px;
@@ -609,25 +677,6 @@ section {
   }
   .diagram {
     max-height: none;
-  }
-}
-@media (max-width: 760px) {
-  nav button {
-    padding: 3px;
-  }
-  .title {
-    cursor: default;
-    padding: 0 16px;
-    font-weight: 600;
-  }
-  .controls button {
-    width: 40px;
-    height: 40px;
-    outline-offset: -3px;
-  }
-  #toast {
-    top: auto;
-    bottom: 80px;
   }
 }
 @media print {

@@ -14,6 +14,7 @@ const selected = defineModel<Service>({ required: true })
 
 const { state, selectedId, learning, showTraffic, paused } = props.lab
 const compactThresholdPx = 575
+const nodeMarginPx = 8
 const queueBarWidth = 86
 const wide: Layout = {
   client: [65, 126],
@@ -27,15 +28,15 @@ const wide: Layout = {
   worker: [776, 216],
 }
 const narrow: Layout = {
-  client: [65, 34],
-  cdn: [205, 34],
-  gateway: [345, 34],
-  api1: [268, 111],
-  api2: [130, 111],
-  redis: [65, 193],
-  db: [205, 193],
-  queue: [345, 193],
-  worker: [345, 268],
+  client: [60, 32],
+  cdn: [212, 32],
+  gateway: [136, 108],
+  api1: [60, 184],
+  api2: [212, 184],
+  redis: [54, 318],
+  db: [218, 318],
+  queue: [136, 380],
+  worker: [136, 458],
 }
 const edges: [Service, Service][] = [
   ['client', 'cdn'],
@@ -51,7 +52,7 @@ const edges: [Service, Service][] = [
   ['queue', 'worker'],
 ]
 
-const svg = ref<SVGSVGElement>()
+const diagram = ref<HTMLElement>()
 const isCompact = ref(false)
 const isDetailsOpen = ref(false)
 let observer: ResizeObserver | undefined
@@ -91,6 +92,29 @@ const arrow = computed(() => {
 function inspect() {
   paused.value = true
   isDetailsOpen.value = !isDetailsOpen.value
+}
+
+function selectService(id: Service, event: Event) {
+  selected.value = id
+  const node = event.currentTarget
+  if (!isCompact.value || !(node instanceof SVGGElement)) {
+    return
+  }
+
+  // После прокрутки к фокусу край SVG-узла может остаться за границей окна.
+  requestAnimationFrame(() => {
+    const content = node.closest('.content')
+    if (!content || selected.value !== id) {
+      return
+    }
+    const box = node.getBoundingClientRect()
+    const view = content.getBoundingClientRect()
+    const above = box.top - view.top - nodeMarginPx
+    const below = box.bottom - view.bottom + nodeMarginPx
+    if (above < 0 || below > 0) {
+      content.scrollBy({ top: above < 0 ? above : below, behavior: 'instant' })
+    }
+  })
 }
 
 function formatRoute(route: Service[]) {
@@ -145,7 +169,7 @@ function queueWidth(id: Service) {
 }
 
 onMounted(() => {
-  if (!svg.value) {
+  if (!diagram.value) {
     return
   }
   observer = new ResizeObserver(([entry]) => {
@@ -153,7 +177,7 @@ onMounted(() => {
       isCompact.value = entry.contentRect.width < compactThresholdPx
     }
   })
-  observer.observe(svg.value)
+  observer.observe(diagram.value)
 })
 
 onUnmounted(() => {
@@ -179,13 +203,11 @@ onUnmounted(() => {
       <pre>{{ packet.data ?? 'Данные ещё не получены' }}</pre>
     </div>
   </div>
-  <small class="scroll-hint">Прокрути схему по горизонтали, чтобы увидеть все сервисы.</small>
-  <div class="diagram-scroll" role="group" aria-label="Сервисы DevLab">
+  <div ref="diagram" class="diagram-scroll" role="group" aria-label="Сервисы DevLab">
     <svg
-      ref="svg"
       :class="{ compact: isCompact }"
       class="diagram"
-      :viewBox="isCompact ? '0 0 410 304' : '0 0 845 252'"
+      :viewBox="isCompact ? '0 0 272 490' : '0 0 845 252'"
     >
       <path
         v-for="[from, to] in edges"
@@ -206,9 +228,9 @@ onUnmounted(() => {
         :aria-pressed="selected === id"
         tabindex="0"
         :transform="'translate(' + coords[id] + ')'"
-        @click="selected = id"
-        @keydown.enter.prevent="selected = id"
-        @keydown.space.prevent="selected = id"
+        @click="selectService(id, $event)"
+        @keydown.enter.prevent="selectService(id, $event)"
+        @keydown.space.prevent="selectService(id, $event)"
       >
         <rect
           x="-48"
@@ -224,7 +246,7 @@ onUnmounted(() => {
         <text
           text-anchor="middle"
           :fill="state.node(id).online ? 'var(--sub)' : '#ed646a'"
-          font-size="11"
+          :font-size="isCompact ? 12 : 11"
           y="13"
         >
           {{ serviceStatus(id) }}
@@ -295,27 +317,49 @@ onUnmounted(() => {
   padding: 4px 8px;
   font: 12px monospace;
 }
-.scroll-hint {
-  display: none;
-}
-@container (width < 440px) {
-  .scroll-hint {
-    display: block;
-    color: var(--sub);
-    margin: 8px 0;
+@container (max-width:570px) {
+  .guide {
+    margin-top: 6px;
+    padding: 6px 8px;
+    line-height: 1.35;
+  }
+  .legend,
+  .explanation {
+    gap: 4px 10px;
+  }
+  .legend {
+    margin-bottom: 4px;
   }
 }
-.diagram-scroll {
-  overflow-x: auto;
-  scrollbar-width: thin;
+@container mobile-lab (width >= 600px) and (height <= 320px) {
+  .diagram-scroll {
+    grid-column: 2;
+    grid-row: 2 / -1;
+    width: 100%;
+  }
+  .guide {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 4px;
+    padding: 4px 8px;
+    line-height: 1.3;
+  }
+  .explanation {
+    gap: 3px 8px;
+  }
+  .legend {
+    order: 1;
+    margin: 0;
+  }
 }
 .diagram {
   margin: 4px auto;
-  min-width: 410px;
   max-height: 252px;
 }
 .diagram.compact {
-  max-height: 350px;
+  max-width: 340px;
+  max-height: none;
 }
 .diagram g[role='button']:focus-visible rect:first-child {
   stroke: var(--mint);

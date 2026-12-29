@@ -293,32 +293,36 @@ for (const light of ['0', '1']) {
     await expect(shortcuts).toHaveJSProperty('inert', false)
   })
 
-  test('Низкое окно и запрет записи, светлая тема ' + light, async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 260 })
-    await page.evaluate((value) => localStorage.setItem('light', value), light)
-    await page.reload()
-    await waitForDesktop(page)
-    await page.evaluate(() => {
-      Storage.prototype.setItem = () => {
-        throw new DOMException('Запись запрещена', 'SecurityError')
-      }
+  test.describe('Низкий экран с мышью', () => {
+    test.use({ hasTouch: false })
+
+    test('Низкое окно и запрет записи, светлая тема ' + light, async ({ page }) => {
+      await page.setViewportSize({ width: 800, height: 260 })
+      await page.evaluate((value) => localStorage.setItem('light', value), light)
+      await page.reload()
+      await waitForDesktop(page)
+      await page.evaluate(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException('Запись запрещена', 'SecurityError')
+        }
+      })
+      await page.locator('nav [data-open=projects]').click()
+      await page.locator('nav [data-open=files]').click()
+      await page.locator('nav [data-open=settings]').click()
+      await pin(page, 'справа')
+      const panel = picker(page)
+      await expect(panel).toHaveCSS('height', '114px')
+      await panel.getByText('Профиль').scrollIntoViewIfNeeded()
+      await expect(panel.getByText('Профиль')).toBeInViewport()
+      expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+      await panel.getByText('Профиль').click()
+      const home = page.locator('[data-id=home]')
+      await expect(home).toBeFocused()
+      await expect(home).toHaveCSS('width', '400px')
+      await page.getByRole('separator').press('ArrowRight')
+      await expect(home).toHaveCSS('width', '416px')
+      await expect(page.locator('[data-id=settings]')).toHaveCSS('left', '416px')
+      expect(await page.evaluate(() => localStorage.getItem('winhome'))).toBeNull()
     })
-    await page.locator('nav [data-open=projects]').click()
-    await page.locator('nav [data-open=files]').click()
-    await page.locator('nav [data-open=settings]').click()
-    await pin(page, 'справа')
-    const panel = picker(page)
-    await expect(panel).toHaveCSS('height', '114px')
-    await panel.getByText('Профиль').scrollIntoViewIfNeeded()
-    await expect(panel.getByText('Профиль')).toBeInViewport()
-    expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-    await panel.getByText('Профиль').click()
-    const home = page.locator('[data-id=home]')
-    await expect(home).toBeFocused()
-    await expect(home).toHaveCSS('width', '400px')
-    await page.getByRole('separator').press('ArrowRight')
-    await expect(home).toHaveCSS('width', '416px')
-    await expect(page.locator('[data-id=settings]')).toHaveCSS('left', '416px')
-    expect(await page.evaluate(() => localStorage.getItem('winhome'))).toBeNull()
   })
 }

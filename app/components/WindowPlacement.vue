@@ -2,6 +2,7 @@
 import WindowDivider from '~/components/WindowDivider.vue'
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
+import { isMobileLayout } from '~/utils/mobile-layout'
 import { showOptions, startMotion, stopMotion } from '~/utils/window-motion'
 
 import type { AppId } from '~/data/apps'
@@ -13,7 +14,7 @@ const candidates = computed(() => windows.value.filter((id) => !sideOf(id)).reve
 
 function measure() {
   // resize может прийти до того, как оболочка скроет разделитель.
-  if (window.matchMedia('(max-width: 760px)').matches) {
+  if (isMobileLayout()) {
     return
   }
   const desk = document.getElementById('windows')

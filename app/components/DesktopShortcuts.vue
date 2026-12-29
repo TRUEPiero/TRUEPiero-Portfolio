@@ -337,10 +337,4 @@ onUnmounted(() => {
   background: var(--card);
   outline-offset: -2px;
 }
-
-@media (max-width: 760px) {
-  .shortcuts {
-    display: none;
-  }
-}
 </style>

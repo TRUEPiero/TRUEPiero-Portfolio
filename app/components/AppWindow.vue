@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
 import { parseGeometry, readSetting, writeSetting } from '~/utils/window-settings'
 
 import type { AppId } from '~/data/apps'
+import type { Side } from '~/utils/window-placement'
 
-type WindowGesture = {
-  pointerId: number
+type SnapTarget = Side | 'top'
+
+type Geometry = {
   x: number
   y: number
   width: number
@@ -15,19 +18,23 @@ type WindowGesture = {
 const props = defineProps<{ id: AppId; narrow: boolean }>()
 
 const { windows, focus, minimized, minimize, close, classic } = useDesktop()
+const { pin, boxes, area: workspace, sideOf, detach } = usePlacement()
+const side = computed(() => sideOf(props.id))
 const storageKey = 'win' + props.id
 const mobileMaxWidthPx = 760
 const cascadeStepPx = 18
 const cascadePositions = 4
+const snapThresholdPx = 12
 
 const frame = ref<HTMLElement>()
+const snapPreview = ref<SnapTarget>()
 const minimizeButton = ref<HTMLButtonElement>()
 const maximizeButton = ref<HTMLButtonElement>()
 const isMaximized = ref(false)
 const left = ref(0)
 const top = ref(0)
 let dragOffset: { x: number; y: number } | undefined
-let gesture: WindowGesture | undefined
+let gesture: (Geometry & { pointerId: number }) | undefined
 let hasRestoredGeometry = false
 
 const sizeAction = computed(() => (isMaximized.value ? 'Восстановить размер' : 'Развернуть'))
@@ -41,12 +48,13 @@ const frameStyle = computed(() => ({
 
 function toggleSize() {
   if (innerWidth > mobileMaxWidthPx) {
+    detach(props.id)
     isMaximized.value = !isMaximized.value
   }
 }
 
 function isNormalDesktopWindow() {
-  return isNormal.value && innerWidth > mobileMaxWidthPx
+  return isNormal.value && !props.narrow && innerWidth > mobileMaxWidthPx
 }
 
 function place(x: number, y: number) {
@@ -81,6 +89,15 @@ function restoreGeometry(element: HTMLElement) {
   )
 }
 
+function geometry(element: HTMLElement): Geometry {
+  return {
+    x: left.value,
+    y: top.value,
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+  }
+}
+
 function beginGesture(event: PointerEvent) {
   focus(props.id)
   const element = frame.value
@@ -88,13 +105,25 @@ function beginGesture(event: PointerEvent) {
     return
   }
 
-  gesture = {
-    pointerId: event.pointerId,
-    x: left.value,
-    y: top.value,
-    width: element.offsetWidth,
-    height: element.offsetHeight,
+  gesture = { pointerId: event.pointerId, ...geometry(element) }
+}
+
+function findSnapTarget(event: PointerEvent, area: HTMLElement): SnapTarget | undefined {
+  const bounds = area.getBoundingClientRect()
+  if (event.clientY <= bounds.top + snapThresholdPx) {
+    return 'top'
   }
+  if (event.clientX <= bounds.left + snapThresholdPx) {
+    return 'left'
+  }
+  if (event.clientX >= bounds.right - snapThresholdPx) {
+    return 'right'
+  }
+}
+
+function clearDrag() {
+  dragOffset = undefined
+  snapPreview.value = undefined
 }
 
 function finishGesture(event: PointerEvent) {
@@ -103,13 +132,62 @@ function finishGesture(event: PointerEvent) {
   }
 
   const start = gesture
+  const target = snapPreview.value
+  const wasDragging = dragOffset !== undefined
   gesture = undefined
-  dragOffset = undefined
+  clearDrag()
   const element = frame.value
-  if (event.type === 'pointercancel' || !isNormalDesktopWindow() || !element) {
+  if (event.type === 'pointercancel' || target === 'top') {
+    // При восстановлении из полного экрана возвращаем положение до перетаскивания.
+    if (wasDragging) {
+      left.value = start.x
+      top.value = start.y
+    }
+    if (event.type === 'pointerup' && isNormalDesktopWindow()) {
+      detach(props.id)
+      isMaximized.value = true
+    }
+    return
+  }
+  if (!isNormalDesktopWindow() || !element) {
     return
   }
 
+  if (target) {
+    pin(props.id, target, windows.value.length > 1)
+    return
+  }
+  saveGeometry(element, start)
+}
+
+// При отделении оставляем последний размер и положение обычного окна.
+watch(
+  () => {
+    const current = sideOf(props.id)
+    return current && { ...boxes.value[current], height: workspace.value.height }
+  },
+  (box) => {
+    const element = frame.value
+    if (!box || !element) {
+      return
+    }
+    isMaximized.value = false
+    hasRestoredGeometry = true
+    element.style.width = box.width + 'px'
+    element.style.height = box.height + 'px'
+    left.value = box.x
+    top.value = 0
+  },
+  { flush: 'sync' },
+)
+
+watch(isMinimized, (hidden) => {
+  if (hidden) {
+    detach(props.id)
+  }
+})
+
+function saveGeometry(element: HTMLElement, start: Geometry) {
   const { offsetWidth: width, offsetHeight: height } = element
   if (!width || !height) {
     return
@@ -122,6 +200,7 @@ function finishGesture(event: PointerEvent) {
     return
   }
 
+  detach(props.id)
   place(left.value, top.value)
   writeSetting(storageKey, JSON.stringify([left.value, top.value, width, height]))
 }
@@ -137,19 +216,25 @@ function startDrag(event: PointerEvent) {
 }
 
 function move(event: PointerEvent) {
-  if (dragOffset && gesture?.pointerId === event.pointerId) {
-    place(event.clientX - dragOffset.x, event.clientY - dragOffset.y)
+  if (!dragOffset || gesture?.pointerId !== event.pointerId || !isNormalDesktopWindow()) {
+    return
   }
+  const area = frame.value?.parentElement
+  snapPreview.value = area ? findSnapTarget(event, area) : undefined
+  place(event.clientX - dragOffset.x, event.clientY - dragOffset.y)
 }
 
 function fit() {
   gesture = undefined
-  dragOffset = undefined
+  clearDrag()
   const element = frame.value
   if (!isNormalDesktopWindow() || !element?.offsetWidth || !element.offsetHeight) {
     return
   }
 
+  if (side.value) {
+    return
+  }
   if (hasRestoredGeometry) {
     place(left.value, top.value)
     return
@@ -159,7 +244,7 @@ function fit() {
   hasRestoredGeometry = true
 }
 
-// Переносим фокус до удаления кнопки разворачивания из DOM.
+// Переносим фокус до удаления элементов управления из DOM.
 watch(
   () => props.narrow,
   (narrow) => {
@@ -170,7 +255,7 @@ watch(
   { flush: 'pre' },
 )
 
-watch(isNormal, async () => {
+watch([isNormal, () => props.narrow], async () => {
   await nextTick()
   fit()
 })
@@ -181,6 +266,8 @@ onMounted(() => {
   window.addEventListener('pointerup', finishGesture, true)
   window.addEventListener('pointercancel', finishGesture, true)
 })
+
+onBeforeUnmount(() => detach(props.id))
 
 onUnmounted(() => {
   window.removeEventListener('resize', fit)
@@ -196,7 +283,7 @@ onUnmounted(() => {
     tabindex="-1"
     :data-id="id"
     :aria-label="apps[id].title"
-    :class="{ full: isMaximized }"
+    :class="{ full: isMaximized, pinned: side }"
     :style="frameStyle"
     @pointerdown.capture="beginGesture"
     @focusin="focus(id)"
@@ -205,7 +292,7 @@ onUnmounted(() => {
       class="title"
       @pointerdown.self="startDrag"
       @pointermove="move"
-      @lostpointercapture="dragOffset = undefined"
+      @lostpointercapture="clearDrag"
       @dblclick.self="toggleSize"
     >
       <div class="controls">
@@ -227,5 +314,31 @@ onUnmounted(() => {
       {{ apps[id].title }}
     </div>
     <div class="content"><slot /></div>
+    <Teleport v-if="snapPreview && isNormal && !narrow" to="#windows">
+      <div :data-snap="snapPreview" :style="{ zIndex: windows.length + 1 }" aria-hidden="true" />
+    </Teleport>
   </section>
 </template>
+
+<style scoped>
+.pinned {
+  resize: none;
+}
+
+[data-snap] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 2px solid var(--mint);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mint) 16%, transparent);
+}
+
+[data-snap='left'] {
+  right: 50%;
+}
+
+[data-snap='right'] {
+  left: 50%;
+}
+</style>

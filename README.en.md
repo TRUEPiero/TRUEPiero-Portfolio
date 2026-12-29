@@ -14,12 +14,18 @@
 
 [Русский](README.md) · [English](README.en.md)
 
-PieroOS is TRUEPiero’s interactive portfolio. Explore the developer’s projects and experience on a virtual desktop or follow an HTTP request through the DevLab simulator.
+PieroOS is TRUEPiero’s interactive portfolio. Explore the developer’s projects on a virtual desktop or follow an HTTP request through the DevLab simulator.
 
 ## Features
 
+- Open Profile to see the tech stack, visit GitHub or send an email.
+- Drag shortcuts to reposition them. Use the desktop menu to reset shortcuts or open settings. To open the menu, right-click the background or press Shift+F10 with the desktop focused.
+- On screens wider than 760 px, drag a title bar to either side to fill half the desktop or to the top to maximize. Release when the preview appears. To snap the active window without dragging, choose “Закрепить слева” (Snap left) or “Закрепить справа” (Snap right) from the desktop menu.
+- Cards for other open windows, including minimized ones, appear directly over the wallpaper on the free half of the desktop. Select a card or dismiss the picker by pressing Escape or clicking anywhere outside the cards.
+- Drag the inner edge of a snapped window to adjust its width. If two windows are paired, both resize together. Use Tab to focus the divider and the arrow keys to move it.
 - Press `Ctrl+K` and select “Проекты” (Projects) in the app search.
-- Append `#classic` to the URL to open the résumé or `#lab` to open DevLab.
+- In Projects, select a category or search by technology. Open Details to explore the project flow and design decisions. Going back preserves your filters.
+- Append `#classic` to the URL to open the single-page portfolio or `#lab` to open DevLab.
 - Run `curl /api/about` in the built-in terminal and follow the request in DevLab. The simulation runs in the browser without connecting to live services.
 
 ## Quick start

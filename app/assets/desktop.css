@@ -139,13 +139,6 @@ kbd {
     border-radius: 0;
   }
 }
-aside {
-  position: absolute;
-  top: 68px;
-  left: 14px;
-  display: grid;
-  gap: 16px;
-}
 aside button {
   font: 14px var(--mono);
   width: 92px;
@@ -209,6 +202,10 @@ nav button.open:after {
   width: 4px;
   height: 4px;
   border-radius: 50%;
+}
+.choosing > aside[inert],
+.choosing > #windows > section[inert] {
+  visibility: hidden;
 }
 #windows {
   position: absolute;
@@ -289,7 +286,7 @@ section.full {
   background: var(--card);
   color: var(--mint);
 }
-.controls button:last-child:hover {
+.controls > button:last-child:hover {
   background: #ad2935;
   color: white;
 }
@@ -405,6 +402,8 @@ pre {
 }
 #cmd {
   flex: 1;
+  outline: none;
+  caret-color: var(--mint);
   padding: 4px;
   min-width: 100px;
   background: none;
@@ -640,6 +639,7 @@ section {
     display: block;
   }
   #classic .hero a {
-    display: none;
+    color: inherit;
+    border: none;
   }
 }

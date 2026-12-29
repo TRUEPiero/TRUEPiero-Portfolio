@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import AppIcon from '~/components/AppIcon.vue'
 import AppWindow from '~/components/AppWindow.vue'
+import WindowPlacement from '~/components/WindowPlacement.vue'
+import ClassicView from '~/components/ClassicView.vue'
 import DesktopSettings from '~/components/DesktopSettings.vue'
+import DesktopShortcuts from '~/components/DesktopShortcuts.vue'
 import FileViewer from '~/components/FileViewer.vue'
 import LabWindow from '~/components/LabWindow.vue'
 import ProfileIntro from '~/components/ProfileIntro.vue'
 import ProjectList from '~/components/ProjectList.vue'
-import ResumeView from '~/components/ResumeView.vue'
 import SystemMonitor from '~/components/SystemMonitor.vue'
 import TerminalView from '~/components/TerminalView.vue'
+import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
 import { createLab, labKey } from '~/devlab/session'
 import { readSetting, writeSetting } from '~/utils/window-settings'
@@ -18,7 +21,6 @@ import type { AppId } from '~/data/apps'
 
 const TOAST_DURATION_MS = 3200
 const CLOCK_INTERVAL_MS = 1000
-const SHORTCUTS: AppId[] = ['projects', 'lab', 'terminal', 'resume']
 const LAB_CONSUMERS: AppId[] = ['lab', 'monitor', 'terminal']
 const views = {
   home: ProfileIntro,
@@ -26,7 +28,6 @@ const views = {
   lab: LabWindow,
   terminal: TerminalView,
   monitor: SystemMonitor,
-  resume: ResumeView,
   files: FileViewer,
   settings: DesktopSettings,
 } satisfies Record<AppId, Component>
@@ -35,6 +36,8 @@ const { windows, minimized, active, classic, light, blue, message, open, focusAc
   useDesktop()
 const wallpaper = useWallpaper(classic)
 const isNarrow = ref(false)
+const { offer } = usePlacement()
+const choosing = computed(() => !isNarrow.value && !classic.value && Boolean(offer.value))
 const clock = ref('')
 const dialog = ref<HTMLDialogElement>()
 const query = ref('')
@@ -170,27 +173,26 @@ onUnmounted(() => {
       </button>
       <time>{{ clock }}</time>
     </header>
-    <main v-show="!classic" id="desk">
-      <aside>
-        <AppIcon v-for="id in SHORTCUTS" :id="id" :key="id" label />
-      </aside>
+    <main v-show="!classic" id="desk" :class="{ choosing }">
+      <DesktopShortcuts :inert="choosing" />
       <div id="windows">
         <template v-for="(view, id) in views" :key="id">
           <AppWindow
             v-if="windows.includes(id)"
             :id="id"
             :narrow="isNarrow"
-            :inert="isNarrow && active !== id"
+            :inert="(isNarrow || choosing) && active !== id"
           >
             <component :is="view" />
           </AppWindow>
         </template>
+        <WindowPlacement v-if="!classic && !isNarrow" />
       </div>
       <nav aria-label="Приложения">
         <AppIcon v-for="(_, id) in apps" :id="id" :key="id" />
       </nav>
     </main>
-    <ResumeView v-show="classic" id="classic" classic />
+    <ClassicView v-show="classic" id="classic" />
     <dialog ref="dialog" aria-label="Поиск приложений">
       <div class="search-bar">
         <input

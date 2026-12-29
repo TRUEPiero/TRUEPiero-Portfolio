@@ -35,6 +35,18 @@ test('Повреждённая геометрия не мешает запуск
   }
 })
 
+test('Первый выход из мобильного режима восстанавливает геометрию без записи', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const saved = '[88, 99, 640, 400]'
+  await page.evaluate((value) => localStorage.setItem('winhome', value), saved)
+  await reload(page)
+  const home = page.locator('[data-id=home]')
+  await expect(home.locator('.maximize')).toHaveCount(0)
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await expect.poll(() => bounds(home)).toEqual({ x: 88, y: 147, width: 640, height: 400 })
+  expect(await page.evaluate(() => localStorage.winhome)).toBe(saved)
+})
+
 test('Только изменённое окно сохраняет положение и размер', async ({ page }) => {
   await page.evaluate(() => {
     const write = Storage.prototype.setItem

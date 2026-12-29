@@ -74,8 +74,14 @@ test('Сворачивание и закрытие возвращают фоку
 for (const width of [320, 375, 430, 760, 761, 1280]) {
   test(`Заголовок и кнопки окна при ширине ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
+    if (width === 761) {
+      await page.evaluate(() => localStorage.setItem('winsettings', '[0,0,360,300]'))
+    }
     await page.locator('nav [data-open="settings"]').tap()
     const title = page.locator('[data-id="settings"] .title')
+    if (width === 761) {
+      await expect(page.locator('[data-id="settings"]')).toHaveCSS('width', '360px')
+    }
     const controls = title.getByRole('button')
     await expect(controls).toHaveCount(width <= 760 ? 2 : 3)
     await expect(title).toContainText('Настройки')

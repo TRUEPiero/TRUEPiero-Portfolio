@@ -1,4 +1,4 @@
-﻿export const profile = {
+export const profile = {
   name: 'TRUEPiero',
   role: 'Fullstack Developer',
   github: 'https://github.com/TRUEPiero',
@@ -61,10 +61,9 @@
       name: 'Developer OS',
       stack: 'Nuxt · TypeScript · Canvas',
       description:
-        'Это портфолио. Оконный интерфейс, процедурный пейзаж и терминал работают прямо в браузере.',
+        'Это портфолио. Оконный интерфейс, анимированный фон и терминал работают прямо в браузере.',
       app: 'terminal',
     },
   ],
-  experience: [] as string[],
-  email: '',
+  email: 'vladislav.akbashev@yandex.ru',
 } as const

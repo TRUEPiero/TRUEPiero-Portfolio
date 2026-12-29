@@ -338,7 +338,8 @@ p {
 small,
 .mono,
 pre,
-#cmd {
+#cmd,
+.dock-preview form input {
   font:
     13px/1.6 Consolas,
     monospace;
@@ -394,7 +395,8 @@ pre {
   overflow-wrap: anywhere;
   margin: 8px 0;
 }
-#cmd {
+#cmd,
+.dock-preview form input {
   flex: 1;
   outline: none;
   caret-color: var(--mint);

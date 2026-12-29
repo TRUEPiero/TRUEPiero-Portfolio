@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '~/components/AppIcon.vue'
+import DesktopDock from '~/components/DesktopDock.vue'
 import AppWindow from '~/components/AppWindow.vue'
 import WindowPlacement from '~/components/WindowPlacement.vue'
 import ClassicView from '~/components/ClassicView.vue'
@@ -211,9 +211,7 @@ onUnmounted(() => {
         </template>
         <WindowPlacement v-if="!classic && !isNarrow" />
       </div>
-      <nav aria-label="Приложения">
-        <AppIcon v-for="(_, id) in apps" :id="id" :key="id" />
-      </nav>
+      <DesktopDock :disabled="isNarrow || classic || choosing" />
     </main>
     <ClassicView v-show="classic" id="classic" />
     <dialog ref="dialog" aria-label="Поиск приложений">

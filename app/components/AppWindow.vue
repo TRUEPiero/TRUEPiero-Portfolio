@@ -2,6 +2,7 @@
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
 import { startMotion, stopMotion } from '~/utils/window-motion'
+import { rememberViewport } from '~/utils/window-preview'
 import { parseGeometry, readSetting, writeSetting } from '~/utils/window-settings'
 
 import type { AppId } from '~/data/apps'
@@ -28,6 +29,7 @@ const cascadePositions = 4
 const snapThresholdPx = 12
 
 const frame = ref<HTMLElement>()
+const content = ref<HTMLElement>()
 const snapPreview = ref<SnapTarget>()
 const minimizeButton = ref<HTMLButtonElement>()
 const maximizeButton = ref<HTMLButtonElement>()
@@ -190,6 +192,9 @@ watch(
 )
 
 watch([isMinimized, isLeaving], ([hidden, exiting]) => {
+  if (hidden && content.value) {
+    rememberViewport(content.value)
+  }
   if (hidden || exiting) {
     detach(props.id)
   }
@@ -345,7 +350,7 @@ onUnmounted(() => {
       </div>
       {{ apps[id].title }}
     </div>
-    <div class="content"><slot /></div>
+    <div ref="content" class="content"><slot /></div>
     <Teleport v-if="snapPreview && isNormal && !narrow" to="#windows">
       <div :data-snap="snapPreview" :style="{ zIndex: windows.length + 1 }" aria-hidden="true" />
     </Teleport>

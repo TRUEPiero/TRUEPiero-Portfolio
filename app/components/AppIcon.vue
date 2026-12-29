@@ -19,7 +19,7 @@ function launch(event: MouseEvent) {
   <button
     :class="{ open: windows.includes(id) }"
     :data-open="id"
-    :title="app.title"
+    :title="label || !windows.includes(id) ? app.title : undefined"
     :aria-label="app.title"
     @click="launch"
   >

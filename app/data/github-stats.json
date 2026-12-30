@@ -1,0 +1,119 @@
+{
+  "https://github.com/TRUEPiero/holder-frontend": {
+    "collectedAt": "2026-12-30T05:59:01.294Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 37,
+    "lastCommit": "2026-12-28T09:13:12.000Z",
+    "languages": {
+      "Vue": 325095,
+      "TypeScript": 276921,
+      "SCSS": 19369,
+      "CSS": 7451,
+      "JavaScript": 5026
+    }
+  },
+  "https://github.com/TRUEPiero/holder-backend": {
+    "collectedAt": "2026-12-30T05:59:02.379Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 133,
+    "lastCommit": "2026-12-28T09:13:16.000Z",
+    "languages": {
+      "TypeScript": 1069778,
+      "Fluent": 24168,
+      "PLpgSQL": 5664,
+      "Shell": 5409,
+      "Dockerfile": 329,
+      "Makefile": 116
+    }
+  },
+  "https://github.com/TRUEPiero/restaurant.booking": {
+    "collectedAt": "2026-12-30T05:59:03.342Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 51,
+    "lastCommit": "2026-12-28T09:13:05.000Z",
+    "languages": {
+      "PHP": 918115,
+      "JavaScript": 330678,
+      "CSS": 63424,
+      "Python": 10681
+    }
+  },
+  "https://github.com/TRUEPiero/Mockly": {
+    "collectedAt": "2026-12-30T05:59:04.281Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 4,
+    "lastCommit": "2026-12-28T08:53:07.000Z",
+    "languages": {
+      "TypeScript": 81823,
+      "Vue": 45263,
+      "CSS": 7943,
+      "JavaScript": 4410,
+      "HTML": 249
+    }
+  },
+  "https://github.com/TRUEPiero/JSON-Everywhere": {
+    "collectedAt": "2026-12-30T05:59:05.551Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 4,
+    "lastCommit": "2026-12-28T08:53:12.000Z",
+    "languages": {
+      "TypeScript": 80487,
+      "Vue": 68493,
+      "JavaScript": 23571,
+      "CSS": 12897,
+      "HTML": 684
+    }
+  },
+  "https://github.com/TRUEPiero/CSS-Playground": {
+    "collectedAt": "2026-12-30T05:59:06.649Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 4,
+    "lastCommit": "2026-12-28T08:53:18.000Z",
+    "languages": {
+      "Vue": 117195,
+      "TypeScript": 64881,
+      "CSS": 18492,
+      "JavaScript": 13391,
+      "HTML": 867
+    }
+  },
+  "https://github.com/TRUEPiero/Holydays-Effect": {
+    "collectedAt": "2026-12-30T05:59:07.717Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 6,
+    "lastCommit": "2026-12-28T08:53:00.000Z",
+    "languages": {
+      "JavaScript": 36512,
+      "HTML": 2614,
+      "CSS": 2607
+    }
+  },
+  "https://github.com/TRUEPiero/truepiero.github.io": {
+    "collectedAt": "2026-12-30T05:59:08.757Z",
+    "stars": 0,
+    "forks": 0,
+    "license": null,
+    "commits": 12,
+    "lastCommit": "2026-12-29T12:09:28.000Z",
+    "languages": {
+      "TypeScript": 161695,
+      "Vue": 82579,
+      "CSS": 11994,
+      "JavaScript": 496
+    }
+  }
+}

@@ -33,7 +33,7 @@ test('D1, D4. Фоновый каталог сохраняет прокрутк�
   expect(scroll).toBeGreaterThan(0)
   await icon(page, 'terminal').click()
   const input = page.locator('#cmd')
-  await input.fill('status')
+  await input.fill('whoami')
   const layer = await projects.evaluate((element) => element.style.zIndex)
 
   await button.hover()
@@ -42,7 +42,7 @@ test('D1, D4. Фоновый каталог сохраняет прокрутк�
   await expect(card.locator('strong')).toHaveText('Проекты')
   await expect(button).not.toHaveAttribute('title')
   await expect(card.locator('.content')).toHaveJSProperty('scrollTop', scroll)
-  await expect(card.locator('.card')).toHaveCount(8)
+  await expect(card.locator('.card')).toHaveCount(7)
   await expect(card.locator('.viewport')).toHaveJSProperty('inert', true)
   await expect(card).toHaveAttribute('aria-hidden', 'true')
   await expect(input).toBeFocused()
@@ -58,7 +58,7 @@ test('D1, D4. Фоновый каталог сохраняет прокрутк�
   await expect(card).toHaveCount(0)
   await expect(projects).toBeFocused()
   await expect(content).toHaveJSProperty('scrollTop', scroll)
-  await expect(input).toHaveValue('status')
+  await expect(input).toHaveValue('whoami')
 })
 
 test('D2, D4. Свёрнутый терминал возвращается по нажатию миниатюры', async ({ page }) => {
@@ -126,7 +126,7 @@ test('D3. Быстрый проход, закрытое приложение и 
   await icon(page, 'projects').hover()
   await expect(preview(page)).toBeVisible()
 
-  await icon(page, 'lab').hover()
+  await icon(page, 'terminal').hover()
 
   await expectNoPreview(page)
 })
@@ -147,7 +147,7 @@ test('D5. Tab, Escape и Enter оставляют один путь к прил�
   await expect(projects).toBeFocused()
 
   await page.keyboard.press('Tab')
-  await expect(icon(page, 'lab')).toBeFocused()
+  await expect(icon(page, 'terminal')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await expect(preview(page)).toBeVisible()
 

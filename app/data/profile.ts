@@ -38,7 +38,7 @@ export const profile = {
       name: 'Restaurant Booking',
       stack: 'PHP · 1С-Битрикс',
       description:
-        'Модуль бронирования столиков. Для каждого ресторана можно отдельно настроить интеграции с amoCRM и Битрикс24.',
+        'Модуль онлайн-бронирования для 1С-Битрикс. Гость выбирает время и бронирует свободный столик прямо на интерактивной карте зала.',
       url: 'https://github.com/TRUEPiero/restaurant.booking',
     },
     {
@@ -52,7 +52,7 @@ export const profile = {
       name: 'JSON Everywhere',
       stack: 'Vue · CodeMirror · WXT',
       description:
-        'Редактор JSON в боковой панели браузера. Показывает дерево и код рядом, исправляет ошибки и сравнивает документы.',
+        'Расширение для просмотра, редактирования и конвертации JSON в другие форматы. По примеру данных генерирует типы TypeScript и схемы Zod для валидации форм.',
       url: 'https://github.com/TRUEPiero/JSON-Everywhere',
     },
     {
@@ -68,13 +68,6 @@ export const profile = {
       description:
         'Семь тем для сайтов. Скорость, количество частиц и оформление углов можно настроить отдельно.',
       url: 'https://github.com/TRUEPiero/Holydays-Effect',
-    },
-    {
-      name: 'DevLab',
-      stack: 'TypeScript · Vue · SVG',
-      description:
-        'Симулятор веб-сервиса. Проследи путь запроса, отключи базу данных в пути и посмотри, когда кеш спасёт запрос от ошибки.',
-      app: 'lab',
     },
     {
       name: 'Developer OS',

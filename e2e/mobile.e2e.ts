@@ -23,9 +23,9 @@ async function directEntry(page: Page, hash: string) {
   await waitForDesktop(page)
 }
 
-test('M1, M2. Семь значков открывают по одному окну в одно касание', async ({ page }) => {
+test('M1, M2. Пять значков открывают по одному окну в одно касание', async ({ page }) => {
   const buttons = page.locator('nav button')
-  await expect(buttons).toHaveCount(7)
+  await expect(buttons).toHaveCount(5)
 
   for (const button of await buttons.all()) {
     const id = await button.getAttribute('data-open')
@@ -52,14 +52,14 @@ test('M1, M4. Поворот сохраняет ввод и настольную
   const home = page.locator('[data-id=home]')
   await icon(page, 'terminal').tap()
   const input = page.locator('#cmd')
-  await input.fill('status')
+  await input.fill('whoami')
 
   for (const viewport of [{ width: 390, height: 844 }, landscape]) {
     await page.setViewportSize(viewport)
 
     await expect(home).toBeHidden()
     await expect(home).toHaveJSProperty('inert', true)
-    await expect(input).toHaveValue('status')
+    await expect(input).toHaveValue('whoami')
     await expect(input).toBeFocused()
     await expect(handle(page)).toBeVisible()
     await expect(page.locator('.maximize')).toHaveCount(0)
@@ -308,135 +308,38 @@ test('M4. Переход к открытому окну отключается �
   expect(await home.evaluate((el) => el.getAnimations().length)).toBe(0)
 })
 
-test('M5. Начало маршрута видно сразу, девять сервисов доступны по вертикали', async ({ page }) => {
+test('Старая ссылка, терминал, поиск и классический вид на телефоне', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('view', 'cv'))
+
   await directEntry(page, '#lab')
-  const diagram = page.locator('.diagram.compact')
-  const nodes = diagram.getByRole('button')
-  await expect(nodes).toHaveCount(9)
-  await page.getByRole('button', { name: 'Пауза' }).tap()
 
-  await page.locator('#send').tap()
+  await expect(page.locator('[data-id=home]')).toBeVisible()
+  await expect(page.locator('#classic')).toBeHidden()
+  await expect(page.locator('nav button')).toHaveCount(5)
 
-  const progress = page.locator('.explanation')
-  await expect(progress).toContainText('Браузер → CDN')
-  await expect(progress).toBeInViewport({ ratio: 1 })
-  await expect(nodes.first()).toBeInViewport({ ratio: 1 })
-  await expect(nodes.nth(1)).toBeInViewport({ ratio: 1 })
-  await expect(diagram.locator('.packet')).toBeHidden()
-  const rows = await nodes.evaluateAll((items) => items.map((el) => el.getBoundingClientRect().y))
-  expect(rows[0]).toBe(rows[1])
-  expect(rows[2]).toBeGreaterThan(rows[0])
-
-  await page.getByRole('button', { name: /Шаг →/ }).tap()
-
-  await expect(progress).not.toContainText('Браузер → CDN')
-  await expect(page.getByRole('button', { name: 'Продолжить' })).toBeVisible()
-  for (const node of await nodes.all()) {
-    await node.tap()
-
-    await expect(node).toHaveAttribute('aria-pressed', 'true')
-    await expect(node).toBeInViewport({ ratio: 1 })
-    const size = await node
-      .locator('text')
-      .nth(1)
-      .evaluate((text) => {
-        const scale = (text as SVGTextElement).getScreenCTM()!.a
-        return scale * parseFloat(getComputedStyle(text).fontSize)
-      })
-    expect(size).toBeGreaterThanOrEqual(11)
-  }
-  const containers = page.locator('[data-id=lab] .content, .diagram-scroll')
-  for (const container of await containers.all()) {
-    expect(await container.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  }
-})
-
-test('M5. Повторный выбор с клавиатуры возвращает узел целиком с запасом', async ({ page }) => {
-  await directEntry(page, '#lab')
-  const node = page.locator('.diagram.compact [role=button]').filter({ hasText: 'Nginx' })
-  const content = page.locator('[data-id=lab] .content')
-  await node.tap()
-  await expect(node).toHaveAttribute('aria-pressed', 'true')
-  await node.focus()
-  await expect(node).toBeInViewport({ ratio: 1 })
-
-  for (const key of ['Enter', 'Space']) {
-    const top = (await bounds(content)).y
-    const offset = (await bounds(node)).y - top
-    await content.evaluate((element, distance) => element.scrollBy(0, distance + 6), offset)
-    await expect(node).not.toBeInViewport({ ratio: 1 })
-
-    await page.keyboard.press(key)
-
-    await expect(node).toBeFocused()
-    await expect(node).toBeInViewport({ ratio: 1 })
-    expect((await bounds(node)).y - top).toBeGreaterThanOrEqual(4)
-  }
-})
-
-for (const viewport of [{ width: 667, height: 375 }, landscape]) {
-  test(`M5. Отправка, прогресс и начало маршрута вместе на ${viewport.width}×${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport)
-    await directEntry(page, '#lab')
-    const content = page.locator('[data-id=lab] .content')
-    const nodes = content.locator('.diagram.compact').getByRole('button')
-    await expect(nodes).toHaveCount(9)
-    await page.getByRole('button', { name: 'Пауза' }).tap()
-    const send = content.locator('#send')
-
-    await send.tap()
-
-    const progress = content.locator('.explanation')
-    await expect(progress).toContainText('Браузер → CDN')
-    for (const item of [send, progress, nodes.first(), nodes.nth(1)]) {
-      await expect(item).toBeInViewport({ ratio: 1 })
-    }
-    await expect(content).toHaveJSProperty('scrollTop', 0)
-    expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  })
-}
-
-test('M6. Терминал, DevLab и монитор используют одну сессию', async ({ page }) => {
-  await icon(page, 'lab').tap()
-  await page.getByRole('button', { name: 'Пауза' }).tap()
   await icon(page, 'terminal').tap()
   const command = page.locator('#cmd')
-
   await command.fill('curl /api/about')
   await command.press('Enter')
 
-  await expect(page.locator('#history')).toContainText('#1 Пауза')
-
-  await icon(page, 'lab').tap()
-
-  await expect(page.locator('.explanation')).toContainText('#1 GET /api/about')
-  await expect(page.locator('#send')).toBeDisabled()
-
-  await page.getByLabel('Скорость').selectOption({ label: '×10' })
-  await page.getByRole('button', { name: 'Продолжить' }).tap()
-  await icon(page, 'monitor').tap()
-
-  const total = page.locator('[data-id=monitor] .card').filter({ hasText: 'Ответов всего' })
-  await expect(total.locator('h2')).toHaveText('1')
-
-  await icon(page, 'terminal').tap()
-
-  await expect(page.locator('#history')).toContainText('#1 200 OK')
+  await expect(page.locator('#history')).toContainText('200 OK')
+  await expect(page.locator('#history')).toContainText('Владислав')
 
   await page.locator('.search-trigger').tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Проекты' }).tap()
 
   await expect(page.locator('[data-id=projects]')).toBeFocused()
+  await expect(page.locator('[data-id=projects] .card')).toHaveCount(7)
 
-  await icon(page, 'lab').tap()
+  await icon(page, 'terminal').tap()
 
-  await expect(page.locator('.explanation')).toContainText('200 OK')
+  await expect(command).toBeFocused()
+  await expect(page.locator('#history')).toContainText('200 OK')
 
   await directEntry(page, '#classic')
 
   await expect(page.locator('#classic')).toBeVisible()
+  await expect(page.locator('#classic .card')).toHaveCount(7)
   await expect(page.locator('#desk')).toBeHidden()
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', phone.width)
 })

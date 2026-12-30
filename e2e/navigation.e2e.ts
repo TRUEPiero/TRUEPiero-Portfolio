@@ -125,67 +125,17 @@ test('При сужении окна фокус переходит с «Разв
 })
 
 test('На большом экране фоновые окна снова доступны мышью и клавиатурой', async ({ page }) => {
-  await page.locator('nav [data-open="lab"]').tap()
+  // После расширения заголовок фонового окна должен быть доступен мышью.
+  await page.evaluate(() => localStorage.setItem('winfiles', '[40,30,640,400]'))
+  await page.locator('nav [data-open="files"]').tap()
   await page.locator('nav [data-open="settings"]').tap()
-  const lab = page.locator('[data-id="lab"]')
-  await expect(lab).toHaveJSProperty('inert', true)
+  const files = page.locator('[data-id="files"]')
+  await expect(files).toHaveJSProperty('inert', true)
   await page.setViewportSize({ width: 1280, height: 950 })
-  await expect(lab).toHaveJSProperty('inert', false)
-  await lab.getByRole('button', { name: 'Развернуть' }).click()
-  await expect(lab.getByRole('button', { name: 'Восстановить размер' })).toBeFocused()
+  await expect(files).toHaveJSProperty('inert', false)
+  await files.getByRole('button', { name: 'Развернуть' }).click()
+  await expect(files.getByRole('button', { name: 'Восстановить размер' })).toBeFocused()
   await page.locator('nav [data-open="home"]').focus()
   await page.keyboard.press('Shift+Tab')
   await expect(page.getByRole('button', { name: 'Сбросить расположение окон' })).toBeFocused()
-})
-
-test.describe('Схема DevLab при ширине 320 px', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.locator('nav [data-open="lab"]').tap()
-    await expect(page.locator('.diagram.compact')).toBeVisible()
-  })
-
-  test('Все статусы читаемы, прокрутка ограничена схемой', async ({ page }) => {
-    const statuses = page.locator('.diagram [role="button"] text:nth-of-type(2)')
-    await expect(statuses).toHaveCount(9)
-    const sizes = await statuses.evaluateAll((labels) =>
-      labels.map((label) => {
-        const scale = (label as SVGTextElement).getScreenCTM()!.a
-        return scale * parseFloat(getComputedStyle(label).fontSize)
-      }),
-    )
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11)
-    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 320)
-    const content = page.locator('[data-id="lab"] .content')
-    expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  })
-
-  test('Enter и пробел выбирают сервисы, касание достигает крайних узлов', async ({ page }) => {
-    const nodes = page.getByRole('group', { name: 'Сервисы DevLab' }).getByRole('button')
-    await expect(nodes).toHaveCount(9)
-    for (let i = 0; i < 9; i++) {
-      const node = nodes.nth(i)
-      await node.press(i % 2 ? 'Enter' : 'Space')
-      await expect(node).toHaveAttribute('aria-pressed', 'true')
-    }
-    for (const node of [nodes.first(), nodes.last()]) {
-      await node.tap()
-      await expect(node).toHaveAttribute('aria-pressed', 'true')
-    }
-  })
-
-  test('Уменьшение движения скрывает маркер и сохраняет подсветку маршрута', async ({ page }) => {
-    // Фиксируем первый переход, чтобы сравнить оба режима на одном участке пути.
-    await page.getByRole('button', { name: 'Пауза' }).tap()
-    await page.locator('#send').tap()
-    const marker = page.locator('.diagram .packet')
-    await expect(marker).toBeAttached()
-    await expect(marker).toBeHidden()
-    const route = page.locator('.diagram path[stroke-width="4"]')
-    await expect(route).toHaveCSS('visibility', 'visible')
-    await expect(route).not.toHaveCSS('stroke', 'none')
-    const length = await route.evaluate((path) => (path as SVGPathElement).getTotalLength())
-    expect(length).toBeGreaterThan(0)
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await expect(marker).toBeVisible()
-  })
 })

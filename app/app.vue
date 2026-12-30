@@ -6,16 +6,13 @@ import ClassicView from '~/components/ClassicView.vue'
 import DesktopSettings from '~/components/DesktopSettings.vue'
 import DesktopShortcuts from '~/components/DesktopShortcuts.vue'
 import FileViewer from '~/components/FileViewer.vue'
-import LabWindow from '~/components/LabWindow.vue'
 import MobileSwitcher from '~/components/MobileSwitcher.vue'
 import ProfileIntro from '~/components/ProfileIntro.vue'
 import ProjectList from '~/components/ProjectList.vue'
-import SystemMonitor from '~/components/SystemMonitor.vue'
 import TerminalView from '~/components/TerminalView.vue'
 import { useMobileViewport } from '~/composables/useMobileViewport'
 import { usePlacement } from '~/composables/usePlacement'
 import { apps } from '~/data/apps'
-import { createLab, labKey } from '~/devlab/session'
 import { mobileQuery } from '~/utils/mobile-layout'
 import { reducedMotion, startMotion, stopAllMotion } from '~/utils/window-motion'
 import { readSetting, writeSetting } from '~/utils/window-settings'
@@ -25,30 +22,16 @@ import type { AppId } from '~/data/apps'
 
 const TOAST_DURATION_MS = 3200
 const CLOCK_INTERVAL_MS = 1000
-const LAB_CONSUMERS: AppId[] = ['lab', 'monitor', 'terminal']
 const views = {
   home: ProfileIntro,
   projects: ProjectList,
-  lab: LabWindow,
   terminal: TerminalView,
-  monitor: SystemMonitor,
   files: FileViewer,
   settings: DesktopSettings,
 } satisfies Record<AppId, Component>
 
-const {
-  windows,
-  launches,
-  minimized,
-  leaving,
-  active,
-  classic,
-  light,
-  blue,
-  message,
-  open,
-  focusActive,
-} = useDesktop()
+const { windows, launches, leaving, active, classic, light, blue, message, open, focusActive } =
+  useDesktop()
 const wallpaper = useWallpaper(classic)
 const isNarrow = ref(false)
 const viewport = useMobileViewport(isNarrow)
@@ -63,20 +46,6 @@ let mobileLayout: MediaQueryList
 let motionPreference: MediaQueryList
 let clockTimer: ReturnType<typeof setInterval>
 let toastTimer: ReturnType<typeof setTimeout>
-
-const isLabVisible = computed(() => {
-  if (classic.value) {
-    return false
-  }
-  if (isNarrow.value) {
-    return !!active.value && LAB_CONSUMERS.includes(active.value)
-  }
-  return LAB_CONSUMERS.some((id) => windows.value.includes(id) && !minimized.value.includes(id))
-})
-
-const lab = createLab(isLabVisible)
-provide(labKey, lab)
-const rate = computed(() => lab.state.value.metrics.rate)
 
 const matches = computed(() => {
   const searchTerm = query.value.toLowerCase()
@@ -129,9 +98,6 @@ function restorePreferences() {
   blue.value = readSetting('blue') === '1'
   const { hash } = location
   classic.value = hash === '#classic' || (!hash && readSetting('view') === 'cv')
-  if (hash === '#lab') {
-    open('lab')
-  }
 }
 
 watch(message, (text) => {
@@ -198,12 +164,6 @@ onUnmounted(() => {
         Поиск <kbd>Ctrl K</kbd>
       </button>
       <span class="space" />
-      <button id="pulse" @click="open('monitor')">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 21v-4h3v4zm5 0v-8h3v8zm5 0V8h3v13zm5 0V3h3v18z" />
-        </svg>
-        Lab {{ rate }} req/s
-      </button>
       <time>{{ clock }}</time>
     </header>
     <main v-show="!classic" id="desk" :class="{ choosing }">

@@ -1,9 +1,13 @@
-import type { Page } from '@playwright/test'
-import { test, expect } from './fixtures'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
-function openApp(page: Page, id: 'lab' | 'terminal' | 'monitor') {
-  return page.locator(`nav [data-open="${id}"]`).click()
-}
+import { endpoints } from '../app/data/endpoints'
+import { expect, test } from './fixtures'
+
+import type { Page } from '@playwright/test'
+
+const removed = /devlab|монитор|симулятор|req\/s/i
+const titles = ['Профиль', 'Проекты', 'Терминал', 'Файлы', 'Настройки']
 
 async function command(page: Page, line: string) {
   const input = page.locator('#cmd')
@@ -11,116 +15,136 @@ async function command(page: Page, line: string) {
   await input.press('Enter')
 }
 
-const curl = 'curl /api/about'
+test('В статике нет кода и снимка симулятора', async () => {
+  const root = '.output/public'
+  const files = await readdir(root, { recursive: true })
 
-test.beforeEach(async ({ page }) => {
-  await openApp(page, 'lab')
+  expect(files).toContain('index.html')
+  for (const file of files) {
+    expect(file).not.toMatch(/devlab|LabWindow|SystemMonitor/i)
+    if (/\.(js|css|html|json)$/.test(file)) {
+      const text = await readFile(join(root, file), 'utf8')
+      expect(text, file).not.toMatch(/DevLab|LabWindow|SystemMonitor|service redis stop|#pulse\b/i)
+    }
+  }
 })
 
-for (const action of ['Назад', 'Сброс']) {
-  test(`Обучение блокирует повторный curl, «${action}» отменяет ожидание`, async ({ page }) => {
-    const lab = page.locator('.lab')
-    const history = page.locator('#history')
-    await lab.getByRole('button', { name: 'Пауза' }).click()
-    await openApp(page, 'terminal')
-    await command(page, curl)
-    await command(page, curl)
-    await expect(history).toContainText('Занято')
-    await expect(history).not.toContainText('200 OK')
-    await expect(lab.locator('#send')).toBeDisabled()
-
-    await openApp(page, 'lab')
-    await lab.getByRole('button', { name: action }).click()
-    await expect(history).toContainText('#1 Симуляция изменена')
-    await expect(history).not.toContainText('200 OK')
-    await expect(lab.getByRole('button', { name: 'Назад' })).toBeDisabled()
-    await expect(lab.locator('#send')).toBeEnabled()
-    await openApp(page, 'terminal')
-    await command(page, curl)
-    await openApp(page, 'lab')
-    await lab.getByLabel('Скорость').selectOption({ label: '×10' })
-    if (action === 'Назад') {
-      await lab.getByRole('button', { name: 'Продолжить' }).click()
-    }
-    await expect(history).toContainText('#1 200 OK')
-    await expect(history).not.toHaveText(/200 OK[\s\S]*200 OK/)
-  })
-}
-
-test('Два параллельных curl получают ответы, монитор учитывает обе потери до сброса', async ({
+test('Профиль, ярлыки, метаданные и поиск предлагают только доступные приложения', async ({
   page,
 }) => {
-  const lab = page.locator('.lab')
-  const history = page.locator('#history')
-  const dropped = page
-    .locator('[data-id="monitor"] .card')
-    .filter({ hasText: 'Задач потеряно' })
-    .locator('h2')
-  await lab.getByRole('button', { name: 'Симуляция' }).click()
-  await lab.getByRole('button', { name: 'Пауза' }).click()
-  await openApp(page, 'terminal')
-  await command(page, 'service queue stop')
-  await command(page, curl)
-  await command(page, curl)
-  await expect(history).toContainText('#2 Пауза')
-  await expect(history).not.toContainText('200 OK')
+  await expect(page.locator('#pulse, [data-id=lab], [data-id=monitor]')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(removed)
+  await expect(page).not.toHaveTitle(removed)
+  const metadata = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('meta'), (tag) => tag.content),
+  )
+  expect(metadata.join(' ')).not.toMatch(removed)
+  await expect(page.locator('aside [data-open]')).toHaveText(['Проекты', 'Терминал'])
+  const dock = page.locator('nav button')
+  await expect(dock).toHaveCount(titles.length)
+  for (const [index, title] of titles.entries()) {
+    await expect(dock.nth(index)).toHaveAccessibleName(title)
+  }
 
-  await openApp(page, 'lab')
-  await lab.getByLabel('Скорость').selectOption({ label: '×10' })
-  await lab.getByRole('button', { name: 'Продолжить' }).click()
-  await expect(history).toContainText('#1 200 OK')
-  await expect(history).toContainText('#2 200 OK')
-  await openApp(page, 'monitor')
-  await expect(dropped).toHaveText('2')
-  await openApp(page, 'lab')
-  await lab.getByRole('button', { name: 'Сброс' }).click()
-  await expect(dropped).toHaveText('0')
+  await page.keyboard.press('Control+k')
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator(':scope > button')).toHaveText(titles)
+  for (const query of ['lab', 'monitor', 'Монитор']) {
+    await dialog.getByRole('textbox').fill(query)
+
+    await expect(dialog.getByRole('status')).toHaveText('Ничего не найдено')
+    await expect(dialog.locator(':scope > button')).toHaveCount(0)
+  }
 })
 
-test('Возврат из классического вида сохраняет ручную паузу', async ({ page }) => {
-  const lab = page.locator('.lab')
-  await lab.getByRole('button', { name: 'Пауза' }).click()
-  await lab.locator('#send').click()
-  await page.click('#mode')
-  await expect(lab).toBeHidden()
-  await page.click('#mode')
-  await expect(lab.getByRole('button', { name: 'Продолжить' })).toBeVisible()
-  await expect(lab.locator('small').first()).toHaveText('0.00 с')
-  await expect(lab.locator('#send')).toBeDisabled()
+test('В каталоге и классическом виде одинаковые семь проектов', async ({ page }) => {
+  const names = endpoints.projects.map((project) => project.name)
+  const catalog = page.locator('[data-id=projects]')
+  await page.locator('nav [data-open=projects]').click()
+
+  expect(names).toHaveLength(7)
+  await expect(catalog.locator('.card h3')).toHaveText(names)
+  await expect(catalog).not.toContainText(removed)
+
+  await catalog.getByRole('searchbox').fill('devlab')
+
+  await expect(catalog.getByRole('status')).toHaveText('Проекты не найдены')
+
+  await page.locator('#mode').click()
+
+  await expect(page.locator('#classic .card h3')).toHaveText(names)
+  await expect(page.locator('#classic')).not.toContainText(removed)
 })
 
-for (const mode of ['сворачивание', 'классический вид']) {
-  test(`Часы под нагрузкой останавливаются и возобновляются при смене видимости (${mode})`, async ({
-    page,
-  }) => {
-    const lab = page.locator('.lab')
-    const clock = lab.locator('small').first()
-    const classic = mode === 'классический вид'
-    const toggle = page.locator('#mode')
-    await lab.getByRole('button', { name: 'Симуляция' }).click()
-    await lab.getByRole('slider', { name: /Нагрузка/ }).press('End')
-    await expect(clock).not.toHaveText('0.00 с')
+test('Терминал не предлагает и не запускает отключённые приложения и команды', async ({ page }) => {
+  const output = page.locator('#history')
+  await page.locator('nav [data-open=terminal]').click()
 
-    if (classic) {
-      await toggle.click()
-    } else {
-      await page.locator('[data-id="lab"] [title="Свернуть"]').click()
+  await command(page, 'help')
+
+  await expect(output).toContainText('open home | projects | terminal | files | settings')
+  await expect(output).not.toContainText(/\b(lab|monitor|status|service)\b/i)
+
+  for (const id of ['lab', 'monitor']) {
+    await command(page, 'open ' + id)
+
+    await expect(output).toContainText('$ open ' + id + '\nНет приложения')
+    await expect(page.locator(`[data-id="${id}"]`)).toHaveCount(0)
+    await expect(page.locator('#cmd')).toBeFocused()
+  }
+
+  for (const line of ['status', 'service redis stop', 'service redis start']) {
+    await command(page, line)
+
+    await expect(output).toContainText('$ ' + line + '\nНеизвестная команда · help')
+  }
+})
+
+test('Локальный curl сразу возвращает те же данные, что и файлы', async ({ page }) => {
+  const requests: string[] = []
+  await page.locator('nav [data-open=terminal]').click()
+  page.on('request', (request) => {
+    if (['fetch', 'xhr'].includes(request.resourceType())) {
+      requests.push(request.url())
     }
-    await expect(lab).toBeHidden()
-    const frozen = await clock.innerText()
-    // Проверяем неизменность времени на нескольких кадрах работающего браузера.
-    await page.evaluate(async () => {
-      for (let frame = 0; frame < 10; frame++) {
-        await new Promise<number>((resolve) => requestAnimationFrame(resolve))
-      }
-    })
-    await expect(clock).toHaveText(frozen)
-    if (classic) {
-      await toggle.click()
-    } else {
-      await openApp(page, 'lab')
-    }
-    await expect(lab).toBeVisible()
-    await expect(clock).not.toHaveText(frozen)
   })
-}
+
+  for (const [key, data] of Object.entries(endpoints)) {
+    await command(page, 'curl /api/' + key)
+
+    const result = '200 OK\n' + JSON.stringify(data, null, 2)
+    expect(await page.locator('#history').textContent()).toContain(result)
+  }
+  expect(requests).toEqual([])
+
+  await command(page, 'curl /api/unknown')
+
+  await expect(page.locator('#history')).toContainText('404 Not Found')
+
+  await command(page, 'cd projects')
+  await command(page, 'ls')
+
+  const output = page.locator('#history')
+  await expect(output).toContainText('0.json 1.json 2.json 3.json 4.json 5.json 6.json')
+  await expect(output).not.toContainText('7.json')
+  for (const [index, project] of endpoints.projects.entries()) {
+    await command(page, 'cat ' + index + '.json')
+
+    await expect(output).toContainText(
+      '$ cat ' + index + '.json\n' + JSON.stringify(project, null, 2),
+    )
+  }
+  await expect(output).not.toContainText(removed)
+
+  await command(page, 'files')
+
+  const files = page.locator('[data-id=files]')
+  await expect(files).toBeFocused()
+  for (const [key, data] of Object.entries(endpoints)) {
+    await files.locator(`[data-file="${key}"]`).click()
+
+    await expect(files.locator('pre')).toHaveText(JSON.stringify(data, null, 2))
+    await expect(files).not.toContainText(removed)
+  }
+})

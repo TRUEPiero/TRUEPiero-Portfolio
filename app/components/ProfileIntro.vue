@@ -12,7 +12,6 @@ const { open, classic } = useDesktop()
       <p>{{ profile.bio }}</p>
       <div class="row">
         <button v-if="!classic" class="primary" @click="open('projects')">Проекты →</button>
-        <button @click="open('lab')">DevLab</button>
         <a :href="profile.github" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
       <div class="contacts">

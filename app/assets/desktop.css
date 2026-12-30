@@ -7,6 +7,7 @@
   --text: #faf8f3;
   --sub: #bdc2c6;
   --line: #ffffff30;
+  --shell-bg: #06090a;
   --shell-mint: #58ffb4;
   --mint: var(--shell-mint);
   --accent: var(--mint);
@@ -17,7 +18,7 @@
 body {
   margin: 0;
   color: white;
-  background: #06090a radial-gradient(#90dec91f 0.7px, transparent 1px) 0 0 / 20px 20px;
+  background: var(--shell-bg) radial-gradient(#90dec91f 0.7px, transparent 1px) 0 0 / 20px 20px;
   font: 15px/1.5 system-ui;
   overflow: hidden;
 }
@@ -31,6 +32,38 @@ body.light {
   --accent: var(--mint);
   --frame: #50665d;
   --primary-text: white;
+}
+@media not (forced-colors: active) {
+  body {
+    --scroll-track: var(--bg);
+    --scroll-thumb: color-mix(in srgb, var(--mint) 35%, var(--frame));
+  }
+  /* Выбор пары остаётся на тёмных обоях даже в светлой теме. */
+  .picker {
+    --scroll-track: var(--shell-bg);
+    --scroll-thumb: color-mix(in srgb, var(--shell-mint) 55%, var(--frame));
+  }
+  body,
+  .picker {
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  }
+  @supports not (scrollbar-color: auto) {
+    @media (hover: hover) and (pointer: fine) {
+      @supports not (color: color-mix(in srgb, black, white)) {
+        body,
+        .picker {
+          --scroll-thumb: var(--frame);
+        }
+      }
+      ::-webkit-scrollbar-track {
+        background-color: var(--scroll-track);
+      }
+      ::-webkit-scrollbar-thumb {
+        background-color: var(--scroll-thumb);
+        border-radius: 1em;
+      }
+    }
+  }
 }
 canvas {
   position: fixed;

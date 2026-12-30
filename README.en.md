@@ -63,11 +63,21 @@ bun run playwright install chromium --no-shell
 bun run test:e2e
 ```
 
+## GitHub statistics
+
+Each card shows the latest commit date. Project details include the collection date, stars, forks, commit count on the default branch, license and language shares by bytes of code. Holder lists the frontend and backend separately. Its card shows the latest available commit date across both repositories.
+
+Local builds use the snapshot in `app/data/github-stats.json` and work offline. The browser never calls the GitHub API. To refresh the snapshot before building, run `bun run github:refresh` from the project root with network access. Pass the optional `GITHUB_TOKEN` only to this command.
+
+If the API fails or hits a rate limit, each repository that could not be refreshed keeps its previous data and collection date. Projects without saved data remain available without statistics.
+
+GitHub Actions restores and saves the cached snapshot only on runs from `main`. For pull requests or when the cache is unavailable, the refresh starts from the JSON file in Git, which may contain older data.
+
 ## GitHub Pages
 
 The site is served at [https://truepiero.github.io/](https://truepiero.github.io/) with the base path `/`. Run `bun run generate:pages` to build the static site in `.output/public`. The command `bun run test:e2e` builds the same site and tests it in Chromium. Neither command publishes the site.
 
-The [GitHub Pages workflow](.github/workflows/pages.yml) checks pull requests targeting `main` and pushes to `main`. Only a manual run from `main` deploys the tested build.
+The [GitHub Pages workflow](.github/workflows/pages.yml) refreshes the snapshot in a separate step before building. Pull requests targeting `main` and pushes to `main` run checks without deploying. The daily run is scheduled for 03:37 UTC. It deploys a tested build only from `main` and only when the repository variable `PAGES_AUTO_REFRESH` is set to `true`. Deployment is manual by default.
 
 1. In the repository, open **Settings → Pages** and select **GitHub Actions** under **Source**.
 2. To deploy, open **Actions → GitHub Pages → Run workflow**, select the `main` branch and click **Run workflow**.

@@ -1,5 +1,7 @@
+import snapshot from '../app/data/github-stats.json' with { type: 'json' }
 import { profile } from '../app/data/profile'
 import { projectMedia } from '../app/data/project-media'
+import { repositoriesFor, type RepositoryStats } from '../app/data/repositories'
 import { showcase } from '../app/data/showcase'
 import { expect, test, waitForDesktop } from './fixtures'
 
@@ -50,6 +52,90 @@ test('Семь карточек и восемь ссылок на репозит
     await expect(link).toHaveAttribute('target', '_blank')
     await expect(link).toHaveAttribute('rel', /\bnoopener\b/)
   }
+})
+
+async function expectStats(report: Locator, stats: RepositoryStats | undefined) {
+  if (!stats) {
+    await expect(report).toContainText('Статистика пока недоступна')
+    await expect(report.locator('dl, time, .bar')).toHaveCount(0)
+    return
+  }
+
+  const dates = report.locator('.dates span')
+  await expect(dates.last().locator('time')).toHaveAttribute('datetime', stats.collectedAt)
+  const commit = dates.first().locator('time')
+  if (stats.lastCommit) {
+    await expect(commit).toHaveAttribute('datetime', stats.lastCommit)
+  } else {
+    await expect(commit).toHaveCount(0)
+  }
+
+  await expect(report.locator('dd')).toHaveText([
+    String(stats.stars),
+    String(stats.forks),
+    String(stats.commits),
+    stats.license ?? 'Не указана',
+  ])
+  const languages = Object.entries(stats.languages).filter(([, bytes]) => bytes > 0)
+  const total = languages.reduce((sum, [, bytes]) => sum + bytes, 0)
+  if (!total) {
+    await expect(report.locator('.bar')).toHaveCount(0)
+    await expect(report).toContainText('Нет данных о языках')
+    return
+  }
+
+  const segments = report.locator('.bar span')
+  await expect(segments).toHaveCount(languages.length)
+  const sorted = languages.sort((a, b) => b[1] - a[1])
+  for (const [index, [name, bytes]] of sorted.entries()) {
+    const item = report.locator('li').nth(index)
+    await expect(item).toContainText(name)
+    await expect(item.locator('span')).toHaveText(/\d%$/)
+    const width = await segments.nth(index).evaluate((el: HTMLElement) => el.style.width)
+    expect(parseFloat(width)).toBeCloseTo((100 * bytes) / total, 2)
+  }
+}
+
+test('Карточки и обе части Holder используют локальный снимок GitHub', async ({ page }) => {
+  const statsByUrl: Partial<Record<string, RepositoryStats>> = snapshot
+  const requests: string[] = []
+  await page.route(/^https?:\/\/([\w-]+\.)*github\.com\//, (route) => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  await page.reload()
+  await waitForDesktop(page)
+  await page.locator('nav [data-open=projects]').click()
+  const catalog = page.locator('[data-id=projects]')
+
+  for (const project of profile.projects) {
+    const repos = repositoriesFor(project)
+    const commits = repos.flatMap(({ url }) => statsByUrl[url]?.lastCommit ?? [])
+    const heading = page.getByRole('heading', { name: project.name, exact: true })
+    const card = catalog.locator('.card').filter({ has: heading })
+    const date = card.locator('.identity time')
+    if (commits.length) {
+      const latest = Math.max(...commits.map(Date.parse))
+      await expect(date).toBeVisible()
+      expect(Date.parse((await date.getAttribute('datetime')) ?? '')).toBe(latest)
+    } else {
+      await expect(date).toHaveCount(0)
+    }
+
+    await card.locator('.details').click()
+
+    const reports = card.locator('.repositories article')
+    await expect(reports).toHaveCount(project.name === 'Holder' ? 2 : 1)
+    for (const [index, repo] of repos.entries()) {
+      const report = reports.nth(index)
+      await expect(report.getByRole('heading')).toHaveText(repo.label)
+      await expectStats(report, statsByUrl[repo.url])
+    }
+
+    await catalog.locator('.back').click()
+  }
+
+  expect(requests).toEqual([])
 })
 
 test('Все обложки, технологии и подробности используют материалы проекта', async ({
@@ -225,6 +311,12 @@ for (const classic of [false, true]) {
     await expect(view.locator('.card:visible h3')).toHaveText(profile.projects.map((p) => p.name))
     expect(await view.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 
+    await view.getByRole('button', { name: 'Подробнее о Holder' }).tap()
+
+    await expect(view.locator('.repositories h5')).toHaveText(['Фронтенд', 'Бэкенд'])
+    expect(await view.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+
+    await view.locator('.back').tap()
     await cover.tap()
 
     const opener = view.locator('.enlarge')

@@ -2,13 +2,18 @@
 import ProjectCover from '~/components/ProjectCover.vue'
 import ProjectDetails from '~/components/ProjectDetails.vue'
 import ProjectGallery from '~/components/ProjectGallery.vue'
+import RepositoryDate from '~/components/RepositoryDate.vue'
+import RepositorySummary from '~/components/RepositorySummary.vue'
 import TechnologyIcon from '~/components/TechnologyIcon.vue'
+import snapshot from '~/data/github-stats.json'
 import { projectMedia, type Screenshot } from '~/data/project-media'
 import { profile } from '~/data/profile'
+import { repositoriesFor, type RepositoryStats } from '~/data/repositories'
 import { showcase, type ProjectName } from '~/data/showcase'
 
 const { open } = useDesktop()
 const { baseURL } = useRuntimeConfig().app
+const statsByUrl: Partial<Record<string, RepositoryStats>> = snapshot
 
 function localShot(shot: Screenshot) {
   return { ...shot, src: baseURL.replace(/\/$/, '') + shot.src }
@@ -17,8 +22,18 @@ function localShot(shot: Screenshot) {
 const projects = profile.projects.map((project) => {
   const { accent, shots } = projectMedia[project.name]
   const details = showcase[project.name]
+  const repositories = repositoriesFor(project).map((repo) => ({
+    ...repo,
+    stats: statsByUrl[repo.url],
+  }))
+  const lastCommit = repositories
+    .map(({ stats }) => stats?.lastCommit)
+    .filter((date): date is string => Boolean(date))
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0]
   return {
     ...project,
+    repositories,
+    lastCommit,
     details,
     accent,
     shots: [localShot(shots[0]), localShot(shots[1])] as const,
@@ -138,7 +153,12 @@ async function showCatalog() {
             <span class="symbol" aria-hidden="true">{{ project.details.symbol }}</span>
             <div>
               <h3>{{ project.name }}</h3>
-              <small>{{ project.details.category }}</small>
+              <small>
+                {{ project.details.category }}
+                <span v-if="project.lastCommit" class="commit" title="Последний коммит">
+                  · Коммит <RepositoryDate :value="project.lastCommit" />
+                </span>
+              </small>
             </div>
           </div>
           <p>{{ project.description }}</p>
@@ -157,31 +177,22 @@ async function showCatalog() {
             >
               Подробнее →
             </button>
-            <template v-if="'app' in project">
-              <button @click="open(project.app)">Открыть терминал →</button>
-              <a
-                href="https://github.com/TRUEPiero/truepiero.github.io"
-                target="_blank"
-                rel="noopener"
-              >
-                Исходный код ↗
-              </a>
-            </template>
-            <template v-else-if="'repositories' in project">
-              <a
-                v-for="repository in project.repositories"
-                :key="repository.url"
-                :href="repository.url"
-                target="_blank"
-                rel="noopener"
-              >
-                {{ repository.label }} ↗
-              </a>
-            </template>
-            <a v-else :href="project.url" target="_blank" rel="noopener">Исходный код ↗</a>
+            <button v-if="'app' in project" @click="open(project.app)">Открыть терминал →</button>
+            <a
+              v-for="repository in project.repositories"
+              :key="repository.url"
+              :href="repository.url"
+              target="_blank"
+              rel="noopener"
+            >
+              {{ repository.label }} ↗
+            </a>
           </div>
         </div>
-        <ProjectDetails v-if="selectedName === project.name" :details="project.details" />
+        <template v-if="selectedName === project.name">
+          <ProjectDetails :details="project.details" />
+          <RepositorySummary :repositories="project.repositories" />
+        </template>
       </div>
     </div>
   </div>
@@ -307,6 +318,10 @@ h3 {
 .identity small {
   font: 12px/1.5 var(--mono);
   color: var(--sub);
+}
+
+.commit {
+  white-space: nowrap;
 }
 
 .summary p {

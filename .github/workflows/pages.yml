@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * *'
 
 permissions:
   contents: read
@@ -39,16 +41,42 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: '0'
       - run: bun run playwright install --with-deps chromium --no-shell
+      - name: Restore the latest verified GitHub statistics
+        id: stats-cache
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/restore@v5
+        with:
+          path: app/data/github-stats.json
+          key: github-stats-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            github-stats-v1-
+      - name: Refresh GitHub statistics
+        run: bun run github:refresh
+        env:
+          GITHUB_TOKEN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.token || '' }}
       - name: Build and test the Pages artifact
         run: bun run test:e2e
+      - name: Save verified GitHub statistics
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v5
+        with:
+          path: app/data/github-stats.json
+          key: ${{ steps.stats-cache.outputs.cache-primary-key }}
       - uses: actions/upload-pages-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'schedule' && vars.PAGES_AUTO_REFRESH == 'true'))
         with:
           path: .output/public
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.PAGES_AUTO_REFRESH == 'true'))
     needs: verify
+    concurrency: github-pages-deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

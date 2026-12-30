@@ -7,7 +7,9 @@
   --text: #faf8f3;
   --sub: #bdc2c6;
   --line: #ffffff30;
-  --mint: #58ffb4;
+  --shell-bg: #06090a;
+  --shell-mint: #58ffb4;
+  --mint: var(--shell-mint);
   --accent: var(--mint);
   --frame: #778184;
   --primary-text: #07140f;
@@ -16,7 +18,7 @@
 body {
   margin: 0;
   color: white;
-  background: #06090a radial-gradient(#90dec91f 0.7px, transparent 1px) 0 0 / 20px 20px;
+  background: var(--shell-bg) radial-gradient(#90dec91f 0.7px, transparent 1px) 0 0 / 20px 20px;
   font: 15px/1.5 system-ui;
   overflow: hidden;
 }
@@ -30,6 +32,38 @@ body.light {
   --accent: var(--mint);
   --frame: #50665d;
   --primary-text: white;
+}
+@media not (forced-colors: active) {
+  body {
+    --scroll-track: var(--bg);
+    --scroll-thumb: color-mix(in srgb, var(--mint) 35%, var(--frame));
+  }
+  /* Выбор пары остаётся на тёмных обоях даже в светлой теме. */
+  .picker {
+    --scroll-track: var(--shell-bg);
+    --scroll-thumb: color-mix(in srgb, var(--shell-mint) 55%, var(--frame));
+  }
+  body,
+  .picker {
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  }
+  @supports not (scrollbar-color: auto) {
+    @media (hover: hover) and (pointer: fine) {
+      @supports not (color: color-mix(in srgb, black, white)) {
+        body,
+        .picker {
+          --scroll-thumb: var(--frame);
+        }
+      }
+      ::-webkit-scrollbar-track {
+        background-color: var(--scroll-track);
+      }
+      ::-webkit-scrollbar-thumb {
+        background-color: var(--scroll-thumb);
+        border-radius: 1em;
+      }
+    }
+  }
 }
 canvas {
   position: fixed;
@@ -48,7 +82,7 @@ select {
   font: inherit;
   color: inherit;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 9px 14px;
   background: var(--card);
   text-decoration: none;
@@ -60,8 +94,11 @@ select {
 }
 button:hover,
 a:hover {
-  filter: brightness(1.17);
-  box-shadow: inset 0 0 0 1px #9996;
+  filter: brightness(1.08);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent);
+}
+input[type='checkbox'] {
+  accent-color: var(--mint);
 }
 :focus-visible {
   outline: 3px solid var(--accent);
@@ -89,7 +126,8 @@ header {
   padding: 0 18px;
   font: 15px var(--mono);
   background: #0c0f10;
-  border-bottom: 1px solid #57605f;
+  border-bottom: 1px solid #ffffff30;
+  box-shadow: 0 2px 10px #0003;
   gap: 18px;
 }
 header button,
@@ -99,21 +137,37 @@ nav button {
   padding: 4px;
   color: white;
 }
+header button:hover,
+aside button:hover {
+  filter: none;
+  background-color: #ffffff0d;
+  box-shadow: inset 0 0 0 1px #ffffff24;
+}
+header time {
+  color: #d3ddda;
+  font-variant-numeric: tabular-nums;
+}
 .brand {
   display: flex;
   gap: 10px;
   align-items: center;
   font-size: 1.25em;
+  letter-spacing: -0.035em;
 }
 .brand svg {
   width: 1.35em;
-  fill: #58ffb4;
+  fill: var(--shell-mint);
 }
 .space {
   flex: 1;
 }
 kbd {
-  opacity: 0.6;
+  padding: 2px 5px;
+  border: 1px solid #ffffff30;
+  border-radius: 4px;
+  background: #ffffff08;
+  color: #c4cfcc;
+  font: 12px/1.2 var(--mono);
 }
 .search-trigger {
   display: flex;
@@ -145,7 +199,7 @@ aside button {
   width: 54px;
   height: 48px;
   margin: 0 auto;
-  color: #58ffb4;
+  color: var(--shell-mint);
 }
 .icon svg {
   width: 30px;
@@ -165,10 +219,14 @@ nav {
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
-  background: #0e1112;
+  background: linear-gradient(#1b2122, #0e1112);
   padding: 4px 10px;
-  border: 1px solid #84918f;
-  border-radius: 10px;
+  border: 1px solid #65726f;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 4px 10px #0005,
+    0 14px 32px #0006;
   gap: 8px;
   z-index: 5;
 }
@@ -176,27 +234,59 @@ nav button + button::before {
   content: '';
   position: absolute;
   left: -4px;
-  height: 50%;
-  top: 25%;
-  border-left: 1px solid #ffffff30;
+  height: 40%;
+  top: 30%;
+  border-left: 1px solid #ffffff21;
 }
 nav button {
-  transition: transform 0.18s;
   position: relative;
+  border-radius: 9px;
 }
-nav button:hover {
-  transform: translateY(-8px) scale(1.1);
-  box-shadow: none;
+nav button[aria-current='true'] {
+  background-color: color-mix(in srgb, var(--shell-mint) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shell-mint) 22%, transparent);
 }
-nav button.open:after {
+nav button.open::after {
   content: '';
   position: absolute;
-  bottom: 2px;
-  left: 48%;
-  background: white;
-  width: 4px;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #d3ddda;
+  width: 5px;
   height: 4px;
-  border-radius: 50%;
+  border-radius: 2px;
+}
+nav button[aria-current='true']::after {
+  width: 20px;
+  background: var(--shell-mint);
+}
+nav button:hover,
+nav button:focus-visible {
+  filter: none;
+  background-color: #ffffff14;
+  box-shadow: inset 0 0 0 1px #ffffff36;
+}
+nav button:focus-visible {
+  outline-offset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  header button,
+  nav button,
+  .controls button {
+    transition:
+      background-color 140ms ease,
+      box-shadow 140ms ease,
+      color 140ms ease;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  nav .icon svg {
+    transition: transform 140ms ease-out;
+  }
+  nav button:hover .icon svg {
+    transform: translateY(-2px) scale(1.06);
+  }
 }
 .choosing > aside[inert],
 .choosing > #windows > section[inert] {
@@ -223,11 +313,23 @@ section {
   max-width: 100%;
   max-height: 100%;
   pointer-events: auto;
-  border: 1px solid var(--frame);
+  border: 1px solid color-mix(in srgb, var(--frame) 80%, var(--bg));
   border-radius: 9px;
-  box-shadow: 0 18px 60px #0008;
+  box-shadow:
+    0 2px 6px #0003,
+    0 10px 28px -8px #0005;
   resize: both;
   overflow: hidden;
+}
+section.active {
+  border-color: color-mix(in srgb, var(--mint) 65%, var(--frame));
+  box-shadow:
+    0 4px 12px #0004,
+    0 20px 52px -10px #0009;
+}
+section.pinned,
+section.full {
+  box-shadow: none;
 }
 section[data-id='home'] {
   width: min(1080px, 76%);
@@ -245,18 +347,23 @@ section.full {
 }
 .title {
   user-select: none;
-  background:
-    linear-gradient(135deg, var(--mint) 9px, transparent 10px) top left,
-    linear-gradient(225deg, var(--mint) 9px, transparent 10px) top right;
-  background-repeat: no-repeat;
-  background-size: 15px 15px;
-  border-bottom: 1px solid var(--frame);
+  color: var(--sub);
+  background-color: var(--card);
+  border-bottom: 1px solid var(--line);
   height: 44px;
   padding: 0 24px;
   cursor: grab;
   touch-action: none;
-  font: bold 15px var(--mono);
+  font: 600 15px/1.2 var(--mono);
   position: relative;
+}
+section.active .title {
+  color: var(--text);
+  background:
+    linear-gradient(135deg, var(--mint) 9px, transparent 10px) top left / 15px 15px no-repeat,
+    linear-gradient(225deg, var(--mint) 9px, transparent 10px) top right / 15px 15px no-repeat,
+    color-mix(in srgb, var(--mint) 7%, var(--bg));
+  border-bottom-color: color-mix(in srgb, var(--mint) 24%, var(--line));
 }
 .controls {
   position: absolute;
@@ -264,15 +371,20 @@ section.full {
   gap: 0;
 }
 .controls button {
+  display: grid;
+  place-items: center;
   padding: 0;
   width: 42px;
   height: 36px;
   background: transparent;
   font: 21px/1 var(--mono);
+  outline-offset: -3px;
 }
 .controls button:hover,
 .controls button:focus-visible {
-  background: var(--card);
+  filter: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
   color: var(--mint);
 }
 .controls > button:last-child:hover {
@@ -507,12 +619,10 @@ dialog p {
   .title {
     cursor: default;
     padding: 0 16px;
-    font-weight: 600;
   }
   .controls button {
     width: 40px;
     height: 40px;
-    outline-offset: -3px;
   }
   #toast {
     top: auto;
@@ -555,9 +665,6 @@ dialog p {
     padding: 0;
     flex: none;
     outline-offset: -2px;
-  }
-  nav button:hover {
-    transform: none;
   }
   nav .icon {
     width: 100%;

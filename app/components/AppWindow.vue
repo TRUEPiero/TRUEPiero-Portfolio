@@ -20,7 +20,7 @@ type Geometry = {
 
 const props = defineProps<{ id: AppId; narrow: boolean }>()
 
-const { windows, focus, minimized, leaving, minimize, close, classic } = useDesktop()
+const { windows, active, focus, minimized, leaving, minimize, close, classic } = useDesktop()
 const { pin, boxes, area: workspace, sideOf, detach } = usePlacement()
 const side = computed(() => sideOf(props.id))
 const storageKey = 'win' + props.id
@@ -320,7 +320,7 @@ onUnmounted(() => {
     tabindex="-1"
     :data-id="id"
     :aria-label="apps[id].title"
-    :class="{ full: isMaximized, pinned: side, leaving: isLeaving }"
+    :class="{ active: active === id, full: isMaximized, pinned: side, leaving: isLeaving }"
     :style="frameStyle"
     @pointerdown.capture="beginGesture"
     @focusin="focus(id)"

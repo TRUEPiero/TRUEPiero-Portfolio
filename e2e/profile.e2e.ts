@@ -20,6 +20,7 @@ async function checkProfile(view: Locator) {
     'Инфраструктура',
   ])
   await expect(hero.locator('.skills dd')).toHaveText(stacks.map((group) => group.join(' · ')))
+  await expect(hero.getByRole('link')).toHaveCount(3)
   await expect(hero.getByRole('link', { name: /GitHub/ })).toHaveAttribute(
     'href',
     'https://github.com/TRUEPiero',
@@ -30,6 +31,11 @@ async function checkProfile(view: Locator) {
   )
   const email = 'vladislav.akbashev@yandex.ru'
   await expect(hero.getByRole('link', { name: email })).toHaveAttribute('href', 'mailto:' + email)
+  for (const name of ['Скопировать почту', 'Скопировать Telegram']) {
+    const copy = hero.getByRole('button', { name, exact: true })
+    await expect(copy).toBeVisible()
+    await expect(copy).toBeEnabled()
+  }
 }
 
 test('Метаданные содержат имя и ник автора', async ({ page }) => {
@@ -80,9 +86,13 @@ for (const [hash, view] of [
       await checkProfile(home)
       await expect(page.locator('#classic')).toBeHidden()
     } else {
-      await expect(page.locator('#classic')).toBeVisible()
+      const classic = page.locator('#classic')
+      await expect(classic).toBeVisible()
       await expect(page.locator('#desk')).toBeHidden()
-      await checkProfile(page.locator('#classic'))
+      await checkProfile(classic)
+      const hero = classic.locator('.hero')
+      await expect(hero.locator('h1, button, a')).toHaveCount(7)
+      await expect(hero.locator('.row > *')).toHaveText(['Проекты', 'GitHub ↗'])
     }
     expect(await page.evaluate(() => localStorage.view)).toBe(view)
   })
@@ -94,7 +104,8 @@ for (const width of [320, 390, 1440]) {
     const home = page.locator('[data-id=home]')
 
     await checkProfile(home)
-    await expect(home.getByRole('button', { name: 'Проекты →' })).toBeVisible()
+    await expect(home.getByRole('button', { name: 'Проекты', exact: true })).toBeVisible()
+    await expect(home.getByRole('button', { name: 'Открыть терминал' })).toBeVisible()
     await expect(home.getByRole('button', { name: 'DevLab' })).toHaveCount(0)
     await expect(page.locator('nav button')).toHaveCount(5)
     await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
@@ -103,7 +114,7 @@ for (const width of [320, 390, 1440]) {
     if (width === 1440) {
       await expect(content).toHaveJSProperty('scrollTop', 0)
       const targets = home.locator('.hero').locator('h1, button, a')
-      await expect(targets).toHaveCount(5)
+      await expect(targets).toHaveCount(8)
       for (const target of await targets.all()) {
         await expect(target).toBeInViewport({ ratio: 1 })
       }

@@ -1,17 +1,23 @@
 <script setup lang="ts">
+import ProjectDemo from '~/components/demos/ProjectDemo.vue'
 import ProjectCover from '~/components/ProjectCover.vue'
 import ProjectDetails from '~/components/ProjectDetails.vue'
 import ProjectGallery from '~/components/ProjectGallery.vue'
 import RepositoryDate from '~/components/RepositoryDate.vue'
 import RepositorySummary from '~/components/RepositorySummary.vue'
+import RollingNumber from '~/components/RollingNumber.vue'
 import TechnologyIcon from '~/components/TechnologyIcon.vue'
+import { useCatalogMotion } from '~/composables/useCatalogMotion'
 import snapshot from '~/data/github-stats.json'
 import { projectMedia, type Screenshot } from '~/data/project-media'
 import { profile } from '~/data/profile'
 import { repositoriesFor, type RepositoryStats } from '~/data/repositories'
 import { showcase, type ProjectName } from '~/data/showcase'
+import { reducedMotion } from '~/utils/window-motion'
 
 const { open } = useDesktop()
+const { catalog, rearrange, captureCover } = useCatalogMotion()
+const motionPreference = import.meta.client ? window.matchMedia(reducedMotion) : undefined
 const { baseURL } = useRuntimeConfig().app
 const statsByUrl: Partial<Record<string, RepositoryStats>> = snapshot
 
@@ -46,10 +52,14 @@ const categories = ['Все', ...new Set(projectCategories)]
 const query = ref('')
 const category = ref('Все')
 const selectedName = ref<ProjectName>()
+const heading = ref<HTMLHeadingElement>()
 const searchInput = ref<HTMLInputElement>()
 const backButton = ref<HTMLButtonElement>()
 let returnTarget: HTMLButtonElement | undefined
 let catalogScroll = 0
+
+const entry = computed(() => (selectedName.value ? backButton.value : heading.value))
+defineExpose({ entry })
 
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -58,6 +68,37 @@ const matches = computed(() => {
     return inCategory && project.searchText.includes(term)
   })
 })
+
+watch(matches, rearrange)
+
+function lightBorder(event: PointerEvent) {
+  const card = event.currentTarget
+  if (
+    selectedName.value ||
+    event.pointerType !== 'mouse' ||
+    !(card instanceof HTMLElement) ||
+    motionPreference?.matches
+  ) {
+    return
+  }
+
+  // Проецируем курсор на ближайшую сторону, чтобы свет был виден и в центре карточки.
+  const { left, top, width, height } = card.getBoundingClientRect()
+  let x = event.clientX - left
+  let y = event.clientY - top
+  if (Math.min(x, width - x) < Math.min(y, height - y)) {
+    x = x < width / 2 ? 0 : width
+  } else {
+    y = y < height / 2 ? 0 : height
+  }
+  card.style.setProperty('--edge-point', `${x}px ${y}px`)
+}
+
+function clearBorder(event: PointerEvent) {
+  if (event.currentTarget instanceof HTMLElement) {
+    event.currentTarget.style.removeProperty('--edge-point')
+  }
+}
 
 function resetFilters() {
   query.value = ''
@@ -70,6 +111,7 @@ async function showDetails(name: ProjectName, event: MouseEvent) {
     return
   }
   returnTarget = event.currentTarget
+  const reveal = captureCover(returnTarget)
   const viewport = returnTarget.closest('.content, #classic')
   catalogScroll = viewport?.scrollTop ?? 0
   selectedName.value = name
@@ -82,9 +124,11 @@ async function showDetails(name: ProjectName, event: MouseEvent) {
     viewport.scrollTop +=
       back.getBoundingClientRect().top - viewport.getBoundingClientRect().top - inset
   }
+  reveal()
 }
 
 async function showCatalog() {
+  const reveal = captureCover(returnTarget)
   selectedName.value = undefined
   await nextTick()
 
@@ -94,20 +138,17 @@ async function showCatalog() {
   }
   returnTarget?.focus({ preventScroll: true })
   returnTarget = undefined
+  reveal()
 }
 </script>
 
 <template>
-  <div class="catalog">
+  <div ref="catalog" class="catalog">
     <div v-show="!selectedName" class="heading">
-      <h2>Проекты</h2>
-      <input
-        ref="searchInput"
-        v-model="query"
-        type="search"
-        aria-label="Поиск проектов"
-        placeholder="Название или стек"
-      />
+      <div class="result-count" aria-live="polite" aria-atomic="true">
+        <h2 ref="heading" tabindex="-1">Проекты</h2>
+        <RollingNumber :value="matches.length" />
+      </div>
     </div>
     <div v-show="!selectedName" class="filters">
       <div class="row" role="group" aria-label="Категории проектов">
@@ -117,10 +158,18 @@ async function showCatalog() {
           :aria-pressed="category === item"
           @click="category = item"
         >
+          <span v-if="category === item" class="highlight" aria-hidden="true" />
           {{ item }}
         </button>
       </div>
-      <div v-if="!matches.length" class="row">
+      <input
+        ref="searchInput"
+        v-model="query"
+        type="search"
+        aria-label="Поиск проектов"
+        placeholder="Название или стек"
+      />
+      <div v-if="!matches.length" class="row empty">
         <span role="status">Проекты не найдены</span>
         <button class="primary" @click="resetFilters">Сбросить</button>
       </div>
@@ -136,6 +185,9 @@ async function showCatalog() {
         class="card"
         :class="{ expanded: selectedName === project.name }"
         :style="{ '--project-color': project.accent }"
+        @pointermove="lightBorder"
+        @pointerleave="clearBorder"
+        @pointercancel="clearBorder"
       >
         <ProjectCover
           v-show="!selectedName"
@@ -177,7 +229,12 @@ async function showCatalog() {
             >
               Подробнее →
             </button>
-            <button v-if="'app' in project" @click="open(project.app)">Открыть терминал →</button>
+            <button
+              v-if="selectedName === project.name && 'app' in project"
+              @click="open(project.app)"
+            >
+              Открыть терминал →
+            </button>
             <a
               v-for="repository in project.repositories"
               :key="repository.url"
@@ -190,6 +247,7 @@ async function showCatalog() {
           </div>
         </div>
         <template v-if="selectedName === project.name">
+          <ProjectDemo :name="project.name" />
           <ProjectDetails :details="project.details" />
           <RepositorySummary :repositories="project.repositories" />
         </template>
@@ -204,30 +262,66 @@ async function showCatalog() {
 }
 
 .heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .heading h2 {
   margin: 0;
+  color: var(--text);
+  font: 700 24px/1.2 var(--mono);
 }
 
-.heading input {
-  flex: 1 1 180px;
-  max-width: 390px;
-  min-width: 0;
-  padding: 8px 12px;
-  font-size: 16px;
-  border: 1px solid var(--line);
+.result-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--mint);
+  font: 600 16px/1 var(--mono);
 }
 
 .filters {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.filters input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 7px 12px;
+  font-size: 16px;
+  border: 1px solid var(--frame);
+}
+
+.filters input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+
+@container (min-width: 660px) {
+  .filters {
+    grid-template-columns: max-content minmax(0, 390px);
+    justify-content: space-between;
+  }
+
+  .empty {
+    grid-column: 1 / -1;
+  }
+}
+
+.filters button {
+  min-height: 40px;
+  padding-inline: 12px;
+  font-weight: 600;
+}
+
+.filters [aria-pressed='false'] {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.filters [aria-pressed='false']:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--mint);
 }
 
 .back::before {
@@ -242,7 +336,7 @@ async function showCatalog() {
 }
 
 .row {
-  gap: 6px;
+  gap: 8px;
 }
 
 .row > * {
@@ -251,16 +345,30 @@ async function showCatalog() {
 }
 
 .filters [aria-pressed='true'] {
-  background: var(--mint);
-  color: var(--primary-text);
+  position: relative;
+  z-index: 1;
+  color: var(--mint);
+}
+
+.highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  border: 1px solid var(--mint);
+  border-radius: inherit;
 }
 
 .cards {
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 16px;
+  overflow: clip;
+  overflow-clip-margin: 12px;
 }
 
 .card {
+  --project-ink: color-mix(in srgb, var(--project-color) 30%, var(--text));
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -270,11 +378,34 @@ async function showCatalog() {
 
 .card:not(.expanded):is(:hover, :focus-within) {
   --preview-scale: 1.055;
-  border-color: color-mix(in srgb, var(--project-color) 72%, var(--frame));
+  border-color: color-mix(in srgb, var(--project-color) 52%, var(--frame));
   box-shadow: 0 6px 20px #0002;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .card:not(.expanded) {
+    position: relative;
+  }
+
+  .card:not(.expanded, [inert] *):hover::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      circle 92px at var(--edge-point, -100px -100px),
+      var(--text),
+      var(--project-color) 38%,
+      transparent
+    );
+    mask:
+      linear-gradient(white 0 0) content-box,
+      linear-gradient(white 0 0);
+    mask-composite: exclude;
+  }
+
   .card {
     transition:
       border-color 200ms ease,
@@ -316,18 +447,22 @@ h3 {
 }
 
 .identity small {
-  font: 12px/1.5 var(--mono);
-  color: var(--sub);
+  display: block;
+  margin-top: 2px;
+  font: 13px/18px system-ui;
+  color: var(--project-ink);
 }
 
 .commit {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .summary p {
-  margin: 12px 0 16px;
+  margin: 12px 0;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.48;
 }
 
 .stack {
@@ -335,7 +470,7 @@ h3 {
   flex-wrap: wrap;
   gap: 5px;
   margin-top: auto;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .stack span {
@@ -343,7 +478,7 @@ h3 {
   align-items: center;
   gap: 5px;
   padding: 4px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--project-color) 18%, transparent);
   border-radius: 5px;
   background: var(--bg);
   font: 12px/1.3 var(--mono);
@@ -364,12 +499,20 @@ h3 {
 .actions .details {
   margin-right: auto;
   padding-inline: 10px;
-  background: var(--mint);
-  color: var(--primary-text);
+  background: color-mix(in srgb, var(--project-color) 12%, var(--card));
+  color: var(--project-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-color) 50%, var(--frame));
   font-weight: 700;
 }
 
-.actions > :not(.details):hover {
+.actions .details:is(:hover, :focus-visible) {
+  background: var(--mint);
+  color: var(--primary-text);
+  box-shadow: none;
+  filter: none;
+}
+
+.actions > :not(.details):is(:hover, :focus-visible) {
   color: var(--mint);
   box-shadow: none;
   filter: none;
@@ -411,10 +554,6 @@ h3 {
   .summary {
     padding: 12px;
   }
-
-  .actions:has(button + button) .details {
-    flex-basis: 100%;
-  }
 }
 
 @container (max-width: 275px) {
@@ -429,8 +568,8 @@ h3 {
   }
 
   .filters,
-  .symbol,
-  .heading input {
+  .result-count .counter,
+  .symbol {
     display: none;
   }
 

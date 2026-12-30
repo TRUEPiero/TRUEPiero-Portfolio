@@ -211,37 +211,40 @@ test('D6. Команды окна при неподвижной мыши над 
   await expectNoPreview(page)
 })
 
-test('D6. Сдвиг границы закрывает миниатюру и отменяет ожидающий показ', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator('aside').press('Shift+F10')
-  await page.getByText('Закрепить слева').click()
-  const divider = page.getByRole('separator')
-  const content = page.locator('[data-id=home] .content')
-  const home = icon(page, 'home')
-  const copy = preview(page).locator('.content')
-  await divider.focus()
-  await home.hover()
-  await expect(copy).toHaveJSProperty('offsetWidth', 718)
+test.describe(() => {
+  test.use({ viewport: { width: 1440, height: 900 } })
 
-  await page.keyboard.press('ArrowRight')
+  test('D6. Сдвиг границы закрывает миниатюру и отменяет ожидающий показ', async ({ page }) => {
+    await page.locator('aside').press('Shift+F10')
+    await page.getByText('Закрепить слева').click()
+    const divider = page.getByRole('separator')
+    const content = page.locator('[data-id=home] .content')
+    const home = icon(page, 'home')
+    const copy = preview(page).locator('.content')
+    await divider.focus()
+    await home.hover()
+    await expect(copy).toHaveJSProperty('offsetWidth', 718)
 
-  await expect(divider).toBeFocused()
-  await expect(content).toHaveJSProperty('offsetWidth', 734)
-  await expectNoPreview(page)
+    await page.keyboard.press('ArrowRight')
 
-  await page.mouse.move(10, 10)
-  await home.hover()
-  await expect(copy).toHaveJSProperty('offsetWidth', 734)
-  await page.mouse.move(10, 10)
-  await expect(preview(page)).toHaveCount(0)
+    await expect(divider).toBeFocused()
+    await expect(content).toHaveJSProperty('offsetWidth', 734)
+    await expectNoPreview(page)
 
-  await home.hover()
-  expect(await preview(page).count()).toBe(0)
-  await page.keyboard.press('ArrowLeft')
+    await page.mouse.move(10, 10)
+    await home.hover()
+    await expect(copy).toHaveJSProperty('offsetWidth', 734)
+    await page.mouse.move(10, 10)
+    await expect(preview(page)).toHaveCount(0)
 
-  await expect(divider).toBeFocused()
-  await expect(content).toHaveJSProperty('offsetWidth', 718)
-  await expectNoPreview(page)
+    await home.hover()
+    expect(await preview(page).count()).toBe(0)
+    await page.keyboard.press('ArrowLeft')
+
+    await expect(divider).toBeFocused()
+    await expect(content).toHaveJSProperty('offsetWidth', 718)
+    await expectNoPreview(page)
+  })
 })
 
 test.describe('Низкий экран с мышью', () => {

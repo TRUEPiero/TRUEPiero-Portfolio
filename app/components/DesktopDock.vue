@@ -7,7 +7,7 @@ import { windowPreview } from '~/utils/window-preview'
 import type { AppId } from '~/data/apps'
 
 const props = defineProps<{ disabled: boolean }>()
-const { windows, minimized, open } = useDesktop()
+const { windows, active, minimized, open } = useDesktop()
 const { boxes } = usePlacement()
 const dividerX = computed(() => boxes.value.right.x)
 const hoverDelay = 300
@@ -154,6 +154,7 @@ onBeforeUnmount(() => {
       v-for="(_, id) in apps"
       :id="id"
       :key="id"
+      :aria-current="id === active ? 'true' : undefined"
       @pointermove="hover(id, $event)"
       @pointerleave="leave"
       @focusin="focusIcon(id, $event)"

@@ -1,45 +1,20 @@
 <script setup lang="ts">
 import RepositoryDate from '~/components/RepositoryDate.vue'
+import RepositoryLanguages from '~/components/RepositoryLanguages.vue'
+import RollingNumber from '~/components/RollingNumber.vue'
 
 import type { RepositoryStats } from '~/data/repositories'
 
-const props = defineProps<{
+defineProps<{
   repositories: { label: string; stats: RepositoryStats | undefined }[]
 }>()
-
-const percent = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
-const goldenAngle = 137.5
-
-function languageShares(languages: Record<string, number>) {
-  const entries = Object.entries(languages)
-    .filter(([, bytes]) => bytes > 0)
-    .sort((a, b) => b[1] - a[1])
-  const total = entries.reduce((sum, [, bytes]) => sum + bytes, 0)
-  return entries.map(([name, bytes], index) => {
-    const share = (bytes / total) * 100
-    return {
-      name,
-      share,
-      text: share < 0.1 ? '<0,1%' : percent.format(share) + '%',
-      color: `hsl(${155 + index * goldenAngle} 65% 58%)`,
-    }
-  })
-}
-
-const summaries = computed(() =>
-  props.repositories.map(({ label, stats }) => ({
-    label,
-    stats,
-    languages: stats ? languageShares(stats.languages) : [],
-  })),
-)
 </script>
 
 <template>
   <div class="repositories">
     <h4>Статистика GitHub</h4>
     <div class="reports">
-      <article v-for="{ label, stats, languages } in summaries" :key="label" :aria-label="label">
+      <article v-for="{ label, stats } in repositories" :key="label" :aria-label="label">
         <h5>{{ label }}</h5>
         <template v-if="stats">
           <div class="dates">
@@ -53,37 +28,22 @@ const summaries = computed(() =>
           <dl>
             <div>
               <dt>Звёзды</dt>
-              <dd>{{ stats.stars }}</dd>
+              <dd><RollingNumber :value="stats.stars" /></dd>
             </div>
             <div>
               <dt>Форки</dt>
-              <dd>{{ stats.forks }}</dd>
+              <dd><RollingNumber :value="stats.forks" /></dd>
             </div>
             <div>
               <dt>Коммиты основной ветки</dt>
-              <dd>{{ stats.commits }}</dd>
+              <dd><RollingNumber :value="stats.commits" /></dd>
             </div>
             <div>
               <dt>Лицензия</dt>
               <dd>{{ stats.license ?? 'Не указана' }}</dd>
             </div>
           </dl>
-          <template v-if="languages.length">
-            <div class="bar" aria-hidden="true">
-              <span
-                v-for="language in languages"
-                :key="language.name"
-                :style="{ width: language.share + '%', background: language.color }"
-              />
-            </div>
-            <ul aria-label="Доли языков по объёму кода в байтах">
-              <li v-for="language in languages" :key="language.name">
-                <i :style="{ background: language.color }" />
-                {{ language.name }} <span>{{ language.text }}</span>
-              </li>
-            </ul>
-          </template>
-          <span v-else>Нет данных о языках</span>
+          <RepositoryLanguages :languages="stats.languages" />
         </template>
         <span v-else>Статистика пока недоступна</span>
       </article>
@@ -125,8 +85,7 @@ h5 {
 }
 
 .dates,
-dl,
-ul {
+dl {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -141,33 +100,6 @@ dd {
   margin: 2px 0 0;
   color: var(--text);
   font: bold 15px/1.4 var(--mono);
-}
-
-.bar {
-  display: flex;
-  height: 7px;
-  overflow: hidden;
-  border-radius: 4px;
-}
-
-ul {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--text);
-}
-
-li span {
-  color: var(--sub);
-  font-family: var(--mono);
-}
-
-i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px #0002;
 }
 
 @media print {

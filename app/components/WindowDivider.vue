@@ -17,6 +17,9 @@ function begin(event: PointerEvent) {
   if (!event.isPrimary || event.button !== 0 || !divider.value) {
     return
   }
+  // После сдвига под исходной точкой может оказаться картинка. Её dragstart отменяет жест.
+  event.preventDefault()
+  divider.value.focus({ preventScroll: true })
   divider.value.setPointerCapture(event.pointerId)
   drag = { id: event.pointerId, offset: event.clientX - edge.value, initial: ratio.value }
 }

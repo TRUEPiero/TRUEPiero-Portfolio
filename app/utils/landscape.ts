@@ -1,5 +1,8 @@
 const MAX_CANVAS_PIXELS = 4_000_000
 const WAVE_PERIOD_SECONDS = 20
+const CREST_WIDTH = 32
+
+export type Pulse = { x: number; y: number; progress: number }
 
 function ridge(x: number, center: number, width: number) {
   const distance = (x - center) / width
@@ -37,7 +40,7 @@ function createMesh(width: number, height: number) {
   })
 }
 
-type DrawLandscape = (seconds: number) => void
+type DrawLandscape = (seconds: number, pulse?: Pulse) => void
 
 export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | undefined {
   const brush = canvas.getContext('2d')
@@ -57,23 +60,53 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
   brush.scale(scale, scale)
   const rows = createMesh(width, height)
   const amplitude = Math.min(height * 0.038, 40)
-  const mint = brush.createLinearGradient(0, height * 0.2, 0, height)
-  mint.addColorStop(0, '#78ffdbcc')
-  mint.addColorStop(0.55, '#32edb88c')
-  mint.addColorStop(1, '#16c99052')
+  // Градиенты для двух обводок и узлов готовим один раз при смене размера.
+  const mint = brush.createLinearGradient(0, 0, 0, height)
+  mint.addColorStop(0.15, '#78ffdb8c')
+  mint.addColorStop(0.32, '#82ffdfcc')
+  mint.addColorStop(0.58, '#32edb86b')
+  mint.addColorStop(0.74, '#45f3bc94')
+  mint.addColorStop(1, '#16c99036')
+
+  const glow = brush.createLinearGradient(0, 0, 0, height)
+  glow.addColorStop(0.16, '#50ffd108')
+  glow.addColorStop(0.32, '#50ffd118')
+  glow.addColorStop(0.58, '#12dc9f06')
+  glow.addColorStop(0.74, '#12dc9f13')
+  glow.addColorStop(1, '#12dc9f03')
+
+  const highlights = brush.createLinearGradient(0, 0, 0, height)
+  highlights.addColorStop(0.2, '#c2ffefdb')
+  highlights.addColorStop(0.72, '#97ffe1f2')
+  highlights.addColorStop(1, '#70ffcf66')
   brush.lineJoin = 'round'
 
   const previousRow: Array<{ x: number; y: number }> = []
 
-  return (seconds: number) => {
+  const pulseRange = Math.min(560, Math.max(300, height * 0.65))
+
+  return (seconds, pulse) => {
     const mesh = new Path2D()
     const lights = new Path2D()
     const phase = (seconds * 2 * Math.PI) / WAVE_PERIOD_SECONDS
+    const radius = pulse ? 8 + pulseRange * pulse.progress : 0
+    const strength = pulse ? (1 - pulse.progress) ** 2 : 0
+    let nearest = Infinity
 
     for (const [index, row] of rows.entries()) {
       for (const [step, point] of row.entries()) {
         const { x, base } = point
-        const y = base + amplitude * Math.sin(point.phase - phase)
+        let y = base + amplitude * Math.sin(point.phase - phase)
+        let glint = 0
+        if (pulse) {
+          const distance = Math.sqrt((x - pulse.x) ** 2 + (y - pulse.y) ** 2)
+          nearest = Math.min(nearest, distance)
+          const offset = distance - radius
+          if (Math.abs(offset) < CREST_WIDTH * 3) {
+            glint = strength * ridge(offset, 0, CREST_WIDTH)
+            y += 4 * strength * ridge(offset, -CREST_WIDTH, CREST_WIDTH) - 9 * glint
+          }
+        }
         if (step === 0) {
           mesh.moveTo(x, y)
         } else {
@@ -95,21 +128,32 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
           above.x = x
           above.y = y
         }
-        if (point.light) {
-          lights.moveTo(x + 1, y)
-          lights.arc(x, y, 1, 0, Math.PI * 2)
+        const size = (point.light ? 1 : 0) + glint * 1.6
+        if (size > 0.2) {
+          lights.moveTo(x + size, y)
+          lights.arc(x, y, size, 0, Math.PI * 2)
         }
       }
     }
 
     brush.clearRect(0, 0, width, height)
-    brush.strokeStyle = 'rgba(18, 220, 159, 0.055)'
+    brush.strokeStyle = glow
     brush.lineWidth = 4
     brush.stroke(mesh)
     brush.strokeStyle = mint
     brush.lineWidth = 0.75
     brush.stroke(mesh)
-    brush.fillStyle = '#97ffe1'
+    brush.fillStyle = highlights
     brush.fill(lights)
+
+    // Чем ближе клик к сетке, тем меньше нужен отдельный контур на фоне.
+    if (pulse && nearest > CREST_WIDTH) {
+      const opacity = Math.min(1, (nearest - CREST_WIDTH) / CREST_WIDTH) * strength
+      brush.beginPath()
+      brush.arc(pulse.x, pulse.y, radius, 0, Math.PI * 2)
+      brush.strokeStyle = `rgba(120, 255, 219, ${0.32 * opacity})`
+      brush.lineWidth = 1
+      brush.stroke()
+    }
   }
 }

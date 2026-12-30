@@ -1,5 +1,8 @@
 const MAX_CANVAS_PIXELS = 4_000_000
 const WAVE_PERIOD_SECONDS = 20
+const CREST_WIDTH = 32
+
+export type Pulse = { x: number; y: number; progress: number }
 
 function ridge(x: number, center: number, width: number) {
   const distance = (x - center) / width
@@ -37,7 +40,7 @@ function createMesh(width: number, height: number) {
   })
 }
 
-type DrawLandscape = (seconds: number) => void
+type DrawLandscape = (seconds: number, pulse?: Pulse) => void
 
 export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | undefined {
   const brush = canvas.getContext('2d')
@@ -80,15 +83,30 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
 
   const previousRow: Array<{ x: number; y: number }> = []
 
-  return (seconds: number) => {
+  const pulseRange = Math.min(560, Math.max(300, height * 0.65))
+
+  return (seconds, pulse) => {
     const mesh = new Path2D()
     const lights = new Path2D()
     const phase = (seconds * 2 * Math.PI) / WAVE_PERIOD_SECONDS
+    const radius = pulse ? 8 + pulseRange * pulse.progress : 0
+    const strength = pulse ? (1 - pulse.progress) ** 2 : 0
+    let nearest = Infinity
 
     for (const [index, row] of rows.entries()) {
       for (const [step, point] of row.entries()) {
         const { x, base } = point
-        const y = base + amplitude * Math.sin(point.phase - phase)
+        let y = base + amplitude * Math.sin(point.phase - phase)
+        let glint = 0
+        if (pulse) {
+          const distance = Math.sqrt((x - pulse.x) ** 2 + (y - pulse.y) ** 2)
+          nearest = Math.min(nearest, distance)
+          const offset = distance - radius
+          if (Math.abs(offset) < CREST_WIDTH * 3) {
+            glint = strength * ridge(offset, 0, CREST_WIDTH)
+            y += 4 * strength * ridge(offset, -CREST_WIDTH, CREST_WIDTH) - 9 * glint
+          }
+        }
         if (step === 0) {
           mesh.moveTo(x, y)
         } else {
@@ -110,9 +128,10 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
           above.x = x
           above.y = y
         }
-        if (point.light) {
-          lights.moveTo(x + 1, y)
-          lights.arc(x, y, 1, 0, Math.PI * 2)
+        const size = (point.light ? 1 : 0) + glint * 1.6
+        if (size > 0.2) {
+          lights.moveTo(x + size, y)
+          lights.arc(x, y, size, 0, Math.PI * 2)
         }
       }
     }
@@ -126,5 +145,15 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
     brush.stroke(mesh)
     brush.fillStyle = highlights
     brush.fill(lights)
+
+    // Чем ближе клик к сетке, тем меньше нужен отдельный контур на фоне.
+    if (pulse && nearest > CREST_WIDTH) {
+      const opacity = Math.min(1, (nearest - CREST_WIDTH) / CREST_WIDTH) * strength
+      brush.beginPath()
+      brush.arc(pulse.x, pulse.y, radius, 0, Math.PI * 2)
+      brush.strokeStyle = `rgba(120, 255, 219, ${0.32 * opacity})`
+      brush.lineWidth = 1
+      brush.stroke()
+    }
   }
 }

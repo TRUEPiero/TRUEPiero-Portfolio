@@ -1,7 +1,29 @@
+<script setup lang="ts">
+import ProfileIntro from '~/components/ProfileIntro.vue'
+import ProjectList from '~/components/ProjectList.vue'
+import { reducedMotion } from '~/utils/window-motion'
+
+const viewport = ref<HTMLElement>()
+const projects = ref<InstanceType<typeof ProjectList>>()
+
+function showProjects() {
+  const view = viewport.value
+  const target = projects.value?.entry
+  if (!view || !target) {
+    return
+  }
+  const inset = 16
+  const top =
+    view.scrollTop + target.getBoundingClientRect().top - view.getBoundingClientRect().top - inset
+  target.focus({ preventScroll: true })
+  view.scrollTo({ top, behavior: matchMedia(reducedMotion).matches ? 'instant' : 'smooth' })
+}
+</script>
+
 <template>
-  <div class="classic-page">
-    <ProfileIntro />
-    <ProjectList />
+  <div ref="viewport" class="classic-page">
+    <ProfileIntro classic @projects="showProjects" />
+    <ProjectList ref="projects" />
   </div>
 </template>
 

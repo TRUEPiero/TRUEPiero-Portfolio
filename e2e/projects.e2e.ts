@@ -307,8 +307,14 @@ for (const classic of [false, true]) {
     }
     const view = page.locator(classic ? '#classic' : '[data-id=projects] .content')
     const cover = view.getByRole('button', { name: 'Посмотреть проект Developer OS' })
+    const heading = page.getByRole('heading', { name: 'Developer OS', exact: true })
+    const actions = view.locator('.card').filter({ has: heading }).locator('.actions')
+    const terminal = actions.getByRole('button', { name: 'Открыть терминал' })
+    const source = actions.getByRole('link', { name: 'Исходный код' })
     await expect(view.locator('.card')).toHaveCount(7)
     await expect(view.locator('.card:visible h3')).toHaveText(profile.projects.map((p) => p.name))
+    await expect(terminal).toHaveCount(0)
+    await expect(source).toBeVisible()
     expect(await view.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 
     await view.getByRole('button', { name: 'Подробнее о Holder' }).tap()
@@ -319,6 +325,8 @@ for (const classic of [false, true]) {
     await view.locator('.back').tap()
     await cover.tap()
 
+    await expect(terminal).toBeVisible()
+    await expect(source).toBeVisible()
     const opener = view.locator('.enlarge')
     await expectImage(opener.locator('img'), new URL('desktop.jpg', baseURL).href)
     await expect(opener.locator('img')).toHaveJSProperty('naturalWidth', 1200)
@@ -369,6 +377,7 @@ for (const classic of [false, true]) {
     await view.getByText('К проектам').tap()
 
     await expect(cover).toBeFocused()
+    await expect(terminal).toHaveCount(0)
   })
 }
 

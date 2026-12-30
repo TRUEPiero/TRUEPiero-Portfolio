@@ -1,7 +1,31 @@
 <script setup lang="ts">
 import { profile, skillGroups } from '~/data/profile'
 
-const { open, classic } = useDesktop()
+defineProps<{ classic?: boolean }>()
+defineEmits<{ projects: [] }>()
+
+const { open, message } = useDesktop()
+const contacts = {
+  email: { value: profile.email, action: 'Скопировать почту' },
+  telegram: { value: profile.telegram.handle, action: 'Скопировать Telegram' },
+}
+const copying = ref('')
+
+async function copy(value: string) {
+  if (copying.value) {
+    return
+  }
+  copying.value = value
+  message.value = ''
+  try {
+    await navigator.clipboard.writeText(value)
+    message.value = 'Скопировано — ' + value
+  } catch {
+    message.value = 'Не удалось скопировать. Проверьте доступ к буферу обмена.'
+  } finally {
+    copying.value = ''
+  }
+}
 </script>
 
 <template>
@@ -11,23 +35,39 @@ const { open, classic } = useDesktop()
       <h1>{{ profile.name }}</h1>
       <p>{{ profile.bio }}</p>
       <div class="row">
-        <button v-if="!classic" class="primary" @click="open('projects')">Проекты →</button>
+        <button class="primary" @click="classic ? $emit('projects') : open('projects')">
+          Проекты
+        </button>
         <a :href="profile.github" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
       <div class="contacts">
-        <a :href="'mailto:' + profile.email">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <rect x="2" y="4" width="16" height="12" rx="2" />
-            <path d="m3 6 7 5 7-5" />
-          </svg>
-          {{ profile.email }}
-        </a>
-        <a :href="profile.telegram.url" target="_blank" rel="noopener">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m2 9 16-6-3 14-6-5 5-5-7 4Z" />
-          </svg>
-          Telegram {{ profile.telegram.handle }} ↗
-        </a>
+        <div v-for="(contact, type) in contacts" :key="type" class="contact">
+          <a v-if="type === 'email'" :href="'mailto:' + profile.email">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2" y="4" width="16" height="12" rx="2" />
+              <path d="m3 6 7 5 7-5" />
+            </svg>
+            {{ profile.email }}
+          </a>
+          <a v-else :href="profile.telegram.url" target="_blank" rel="noopener">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m2 9 16-6-3 14-6-5 5-5-7 4Z" />
+            </svg>
+            Telegram {{ profile.telegram.handle }} ↗
+          </a>
+          <button
+            :aria-label="contact.action"
+            :title="contact.action"
+            :aria-busy="copying === contact.value"
+            :aria-disabled="Boolean(copying)"
+            @click="copy(contact.value)"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="11" rx="2" />
+              <path d="M12 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
     <ComputerArt />
@@ -78,6 +118,35 @@ const { open, classic } = useDesktop()
   flex-wrap: wrap;
   gap: 4px 20px;
   margin-top: 12px;
+}
+
+.contact {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.contact button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 6px;
+  color: var(--sub);
+  background: transparent;
+}
+
+.contact button svg {
+  stroke: currentColor;
+}
+
+.contact button:is(:hover, :focus-visible) {
+  background: var(--card);
+  color: var(--mint);
+}
+
+.contact button[aria-busy='true'] {
+  cursor: progress;
 }
 
 .contacts a {
@@ -144,6 +213,10 @@ const { open, classic } = useDesktop()
 
   .contacts a {
     min-height: 40px;
+  }
+
+  .contact button {
+    padding: 11px;
   }
 
   .skills {

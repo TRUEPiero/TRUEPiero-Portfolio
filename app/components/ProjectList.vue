@@ -1,23 +1,40 @@
 <script setup lang="ts">
+import ProjectCover from '~/components/ProjectCover.vue'
+import ProjectDetails from '~/components/ProjectDetails.vue'
+import ProjectGallery from '~/components/ProjectGallery.vue'
+import TechnologyIcon from '~/components/TechnologyIcon.vue'
+import { projectMedia, type Screenshot } from '~/data/project-media'
 import { profile } from '~/data/profile'
-import { showcase } from '~/data/showcase'
+import { showcase, type ProjectName } from '~/data/showcase'
 
 const { open } = useDesktop()
 const { baseURL } = useRuntimeConfig().app
-const projects = profile.projects.map((project) => ({
-  ...project,
-  details: showcase[project.name],
-  searchText: `${project.name} ${project.stack}`.toLowerCase(),
-}))
+
+function localShot(shot: Screenshot) {
+  return { ...shot, src: baseURL.replace(/\/$/, '') + shot.src }
+}
+
+const projects = profile.projects.map((project) => {
+  const { accent, shots } = projectMedia[project.name]
+  const details = showcase[project.name]
+  return {
+    ...project,
+    details,
+    accent,
+    shots: [localShot(shots[0]), localShot(shots[1])] as const,
+    searchText: [project.name, project.stack, ...details.extraStack].join(' ').toLowerCase(),
+  }
+})
 const projectCategories = projects.map(({ details }) => details.category)
 const categories = ['Все', ...new Set(projectCategories)]
 
 const query = ref('')
 const category = ref('Все')
-const selectedName = ref('')
+const selectedName = ref<ProjectName>()
 const searchInput = ref<HTMLInputElement>()
 const backButton = ref<HTMLButtonElement>()
 let returnTarget: HTMLButtonElement | undefined
+let catalogScroll = 0
 
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -33,33 +50,42 @@ function resetFilters() {
   searchInput.value?.focus()
 }
 
-async function showDetails(name: string, event: MouseEvent) {
+async function showDetails(name: ProjectName, event: MouseEvent) {
   if (!(event.currentTarget instanceof HTMLButtonElement)) {
     return
   }
   returnTarget = event.currentTarget
+  const viewport = returnTarget.closest('.content, #classic')
+  catalogScroll = viewport?.scrollTop ?? 0
   selectedName.value = name
   await nextTick()
-  backButton.value?.focus()
-  backButton.value?.scrollIntoView({ block: 'nearest' })
+
+  const back = backButton.value
+  back?.focus({ preventScroll: true })
+  if (viewport && back) {
+    const inset = 12
+    viewport.scrollTop +=
+      back.getBoundingClientRect().top - viewport.getBoundingClientRect().top - inset
+  }
 }
 
 async function showCatalog() {
-  selectedName.value = ''
+  selectedName.value = undefined
   await nextTick()
-  returnTarget?.focus()
-  returnTarget = undefined
-}
 
-function screenshotUrl(path: string) {
-  return baseURL.replace(/\/$/, '') + path
+  const viewport = returnTarget?.closest('.content, #classic')
+  if (viewport) {
+    viewport.scrollTop = catalogScroll
+  }
+  returnTarget?.focus({ preventScroll: true })
+  returnTarget = undefined
 }
 </script>
 
 <template>
   <div class="catalog">
-    <h2>Проекты</h2>
-    <div v-show="!selectedName" class="filters">
+    <div v-show="!selectedName" class="heading">
+      <h2>Проекты</h2>
       <input
         ref="searchInput"
         v-model="query"
@@ -67,6 +93,8 @@ function screenshotUrl(path: string) {
         aria-label="Поиск проектов"
         placeholder="Название или стек"
       />
+    </div>
+    <div v-show="!selectedName" class="filters">
       <div class="row" role="group" aria-label="Категории проектов">
         <button
           v-for="item in categories"
@@ -85,57 +113,75 @@ function screenshotUrl(path: string) {
     <button v-show="selectedName" ref="backButton" class="back" @click="showCatalog">
       К проектам
     </button>
-    <div class="cards">
+    <div class="cards" :class="{ single: selectedName }">
       <div
         v-for="project in projects"
         v-show="selectedName ? selectedName === project.name : matches.includes(project)"
         :key="project.name"
         class="card"
+        :class="{ expanded: selectedName === project.name }"
+        :style="{ '--project-color': project.accent }"
       >
-        <div class="identity">
-          <span class="symbol" aria-hidden="true">{{ project.details.symbol }}</span>
-          <div>
-            <small>{{ project.details.category }}</small>
-            <h3>{{ project.name }}</h3>
+        <ProjectCover
+          v-show="!selectedName"
+          :name="project.name"
+          :src="project.shots[0].src"
+          @click="showDetails(project.name, $event)"
+        />
+        <ProjectGallery
+          v-if="selectedName === project.name"
+          :name="project.name"
+          :shots="project.shots"
+        />
+        <div class="summary">
+          <div class="identity">
+            <span class="symbol" aria-hidden="true">{{ project.details.symbol }}</span>
+            <div>
+              <h3>{{ project.name }}</h3>
+              <small>{{ project.details.category }}</small>
+            </div>
+          </div>
+          <p>{{ project.description }}</p>
+          <div class="stack" role="group" aria-label="Технологии">
+            <span v-for="technology in project.stack.split(' · ')" :key="technology">
+              <TechnologyIcon :name="technology" />
+              {{ technology }}
+            </span>
+          </div>
+          <div class="row actions">
+            <button
+              v-show="!selectedName"
+              class="details"
+              :aria-label="'Подробнее о ' + project.name"
+              @click="showDetails(project.name, $event)"
+            >
+              Подробнее →
+            </button>
+            <template v-if="'app' in project">
+              <button @click="open(project.app)">Открыть терминал →</button>
+              <a
+                href="https://github.com/TRUEPiero/truepiero.github.io"
+                target="_blank"
+                rel="noopener"
+              >
+                Исходный код ↗
+              </a>
+            </template>
+            <template v-else-if="'repositories' in project">
+              <a
+                v-for="repository in project.repositories"
+                :key="repository.url"
+                :href="repository.url"
+                target="_blank"
+                rel="noopener"
+              >
+                {{ repository.label }} ↗
+              </a>
+            </template>
+            <a v-else :href="project.url" target="_blank" rel="noopener">Исходный код ↗</a>
           </div>
         </div>
-        <small>{{ project.stack }}</small>
-        <p>{{ project.description }}</p>
-        <div v-if="selectedName === project.name" class="architecture">
-          <h4>Как это работает</h4>
-          <ol>
-            <li v-for="(step, index) in project.details.steps" :key="index">{{ step }}</li>
-          </ol>
-          <p>{{ project.details.decision }}</p>
-          <img
-            v-if="project.details.image"
-            :src="screenshotUrl(project.details.image)"
-            :alt="'Интерфейс ' + project.name"
-          />
-        </div>
-        <div class="row actions">
-          <button
-            v-show="!selectedName"
-            class="details"
-            :aria-label="'Подробнее о ' + project.name"
-            @click="showDetails(project.name, $event)"
-          >
-            Подробнее →
-          </button>
-          <button v-if="'app' in project" @click="open(project.app)">Открыть →</button>
-          <template v-else-if="'repositories' in project">
-            <a
-              v-for="repository in project.repositories"
-              :key="repository.url"
-              :href="repository.url"
-              target="_blank"
-              rel="noopener"
-            >
-              {{ repository.label }} ↗
-            </a>
-          </template>
-          <a v-else :href="project.url" target="_blank" rel="noopener">Исходный код ↗</a>
-        </div>
+        <ProjectDetails v-if="selectedName === project.name" :details="project.details" />
       </div>
     </div>
   </div>
@@ -146,15 +192,37 @@ function screenshotUrl(path: string) {
   container-type: inline-size;
 }
 
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.heading h2 {
+  margin: 0;
+}
+
+.heading input {
+  flex: 1 1 180px;
+  max-width: 390px;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+}
+
 .filters {
   display: grid;
   gap: 10px;
 }
 
-.filters input {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--line);
+.back::before {
+  content: '←';
+  color: var(--mint);
+  margin-right: 8px;
 }
 
 .filters,
@@ -177,111 +245,189 @@ function screenshotUrl(path: string) {
 }
 
 .cards {
-  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
 }
 
 .card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-radius: 8px;
+  padding: 0;
+  border-radius: 11px;
+}
+
+.card:not(.expanded):is(:hover, :focus-within) {
+  --preview-scale: 1.055;
+  border-color: color-mix(in srgb, var(--project-color) 72%, var(--frame));
+  box-shadow: 0 6px 20px #0002;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      border-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+}
+
+.summary {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 16px;
+  min-width: 0;
 }
 
 .identity {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 12px;
 }
 
 .symbol {
   display: grid;
   place-items: center;
-  flex: 0 0 58px;
-  min-height: 58px;
-  font: bold 29px var(--mono);
-  color: var(--mint);
-  border: 1px solid color-mix(in srgb, var(--mint) 36%, transparent);
+  flex: 0 0 40px;
+  height: 40px;
+  background: color-mix(in srgb, var(--project-color) 13%, var(--bg));
+  color: color-mix(in srgb, var(--project-color) 48%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--project-color) 38%, transparent);
   border-radius: 8px;
-  background:
-    radial-gradient(circle, var(--line) 0.8px, transparent 1px) 0 0 / 8px 8px,
-    var(--bg);
+  font: bold 20px/1 var(--mono);
 }
 
-h3,
-h4 {
+h3 {
   margin: 0;
+  font-size: 19px;
+  line-height: 1.2;
 }
 
 .identity small {
+  font: 12px/1.5 var(--mono);
   color: var(--sub);
 }
 
-.actions {
-  margin-top: auto;
+.summary p {
+  margin: 12px 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
 }
 
-.details {
-  color: var(--mint);
-  border: 1px solid currentColor;
-}
-
-ol {
+.stack {
   display: flex;
-  gap: 26px;
-  padding: 0;
-  list-style: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+  margin-bottom: 14px;
 }
 
-li {
-  position: relative;
-  flex: 1;
-  padding: 12px;
-  text-align: center;
-  background: var(--bg);
-  color: var(--mint);
-  font: 14px/1.5 var(--mono);
+.stack span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
   border: 1px solid var(--line);
   border-radius: 5px;
+  background: var(--bg);
+  font: 12px/1.3 var(--mono);
 }
 
-li + li::before {
-  content: '→';
-  position: absolute;
-  left: -14px;
-  top: 50%;
-  transform: translate(-50%, -50%);
+.actions {
+  gap: 4px 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
-.architecture img {
-  display: block;
-  width: 100%;
-  margin-bottom: 16px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+.actions > * {
+  background: transparent;
+  padding: 9px 0;
+  font-weight: 500;
 }
 
-@container (max-width: 560px) {
-  ol {
-    flex-direction: column;
+.actions .details {
+  margin-right: auto;
+  padding-inline: 10px;
+  background: var(--mint);
+  color: var(--primary-text);
+  font-weight: 700;
+}
+
+.actions > :not(.details):hover {
+  color: var(--mint);
+  box-shadow: none;
+  filter: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cards.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.expanded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  padding: clamp(12px, 2.4cqw, 26px);
+}
+
+.expanded .summary {
+  padding: 0;
+}
+
+.expanded h3 {
+  font-size: clamp(22px, 3cqw, 32px);
+}
+
+.expanded p {
+  font-size: 15px;
+}
+
+@container (min-width: 700px) {
+  .expanded {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 320px) {
+  .summary {
+    padding: 12px;
   }
 
-  li + li::before {
-    content: '↓';
-    left: 50%;
-    top: -14px;
+  .actions:has(button + button) .details {
+    flex-basis: 100%;
+  }
+}
+
+@container (max-width: 275px) {
+  .actions:has(a + a) .details {
+    flex-basis: 100%;
   }
 }
 
 @media print {
+  .heading {
+    display: block !important;
+  }
+
   .filters,
-  .architecture,
-  .symbol {
+  .symbol,
+  .heading input {
     display: none;
   }
 
   .card {
     display: flex !important;
+  }
+
+  .stack span,
+  .identity small {
+    color: #333;
+    background: transparent;
+    border-color: #ccc;
   }
 }
 </style>

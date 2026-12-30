@@ -14,22 +14,23 @@
 
 [Русский](README.md) · [English](README.en.md)
 
-PieroOS is the interactive portfolio of programmer Vladislav (TRUEPiero). Explore the developer’s projects on a virtual desktop or follow an HTTP request through the DevLab simulator.
+PieroOS is the interactive portfolio of programmer Vladislav (TRUEPiero). Explore his seven projects on a virtual desktop.
 
 ## Features
 
 - Open Profile to see the tech stack, visit GitHub, send a message on Telegram or send an email.
 - Drag shortcuts to reposition them. Use the desktop menu to reset shortcuts or open settings. To open the menu, right-click the background or press Shift+F10 with the desktop focused.
 - Windows open from the selected shortcut or dock icon, minimize to the dock icon and return from there. On phones, windows don’t travel across the screen. Enabling reduced motion in your system settings turns off these transitions.
-- At widths up to 760 px and on touchscreen phones in landscape up to 960 × 500 px, the active window fills the workspace. The dock has seven apps. To see all open windows, including minimized ones, tap the window list button or swipe up from the handle. DevLab arranges its diagram vertically when space is narrow.
+- The dock gives you access to five apps — Profile, Projects, Terminal, Files and Settings.
+- At widths up to 760 px and on touchscreen phones in landscape up to 960 × 500 px, the active window fills the workspace. To see all open windows, including minimized ones, tap the window list button or swipe up from the handle.
 - To preview an open or minimized window, hover over its dock icon or press Tab to focus it. Click the preview card or the icon, or press Enter to return to the window. Escape hides the preview. With touch input or in mobile mode, the icon responds on the first tap or click without a preview.
 - In desktop mode, drag a title bar to either side to fill half the desktop or to the top to maximize. Release when the preview appears. To snap the active window without dragging, choose “Закрепить слева” (Snap left) or “Закрепить справа” (Snap right) from the desktop menu.
 - Cards for other open windows, including minimized ones, appear directly over the wallpaper on the free half of the desktop. Select a card or dismiss the picker by pressing Escape or clicking anywhere outside the cards.
 - Drag the inner edge of a snapped window to adjust its width. If two windows are paired, both resize together. Use Tab to focus the divider and the arrow keys to move it.
 - Press `Ctrl+K` and select “Проекты” (Projects) in the app search.
-- In Projects, select a category or search by technology. Open Details to explore the project flow and design decisions. Going back preserves your filters.
-- Append `#classic` to the URL to open the single-page portfolio or `#lab` to open DevLab.
-- Run `curl /api/about` in the built-in terminal and follow the request in DevLab. The simulation runs in the browser without connecting to live services.
+- In both desktop and classic views, each project card shows a screenshot and icons for the main technologies. Select a category or search by technology. Search also covers the tools listed under “Также в проекте” (Also used in this project). Open Details to explore the features, architecture and solution to an engineering challenge. In the gallery, enlarge a screenshot and browse the images. Press Escape to close the viewer. Returning to the cards preserves your filters.
+- Append `#classic` to the URL to open the single-page portfolio.
+- Run `curl /api/about` in the built-in terminal. The command immediately displays information about the developer from the portfolio’s local data.
 
 ## Quick start
 

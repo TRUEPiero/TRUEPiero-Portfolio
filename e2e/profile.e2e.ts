@@ -64,6 +64,7 @@ test('API и терминал отдают единый список техно�
 
 for (const [hash, view] of [
   ['#lab', 'cv'],
+  ['#lab', 'os'],
   ['#classic', 'os'],
 ]) {
   test(`Прямой вход ${hash} сохраняет настройку вида ${view}`, async ({ page }) => {
@@ -73,7 +74,10 @@ for (const [hash, view] of [
     await page.goto('./' + hash)
     await waitForDesktop(page)
     if (hash === '#lab') {
-      await expect(page.locator('[data-id=lab]')).toBeVisible()
+      const home = page.locator('[data-id=home]')
+      await expect(home).toBeVisible()
+      await expect(page.locator('#windows section')).toHaveCount(1)
+      await checkProfile(home)
       await expect(page.locator('#classic')).toBeHidden()
     } else {
       await expect(page.locator('#classic')).toBeVisible()
@@ -91,15 +95,15 @@ for (const width of [320, 390, 1440]) {
 
     await checkProfile(home)
     await expect(home.getByRole('button', { name: 'Проекты →' })).toBeVisible()
-    await expect(home.getByRole('button', { name: 'DevLab' })).toBeVisible()
-    await expect(page.locator('nav button')).toHaveCount(7)
+    await expect(home.getByRole('button', { name: 'DevLab' })).toHaveCount(0)
+    await expect(page.locator('nav button')).toHaveCount(5)
     await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
     const content = home.locator('.content')
     expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (width === 1440) {
       await expect(content).toHaveJSProperty('scrollTop', 0)
       const targets = home.locator('.hero').locator('h1, button, a')
-      await expect(targets).toHaveCount(6)
+      await expect(targets).toHaveCount(5)
       for (const target of await targets.all()) {
         await expect(target).toBeInViewport({ ratio: 1 })
       }

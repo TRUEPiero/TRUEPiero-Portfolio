@@ -15,7 +15,7 @@ type Drag = {
 
 const { open, classic, focusActive, active, windows } = useDesktop()
 const { pin } = usePlacement()
-const shortcuts = ['projects', 'lab', 'terminal'] as const
+const shortcuts = ['projects', 'terminal'] as const
 const dragThresholdPx = 5
 const desktop = ref<HTMLElement>()
 const menu = ref<HTMLElement>()

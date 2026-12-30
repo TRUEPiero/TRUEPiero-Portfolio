@@ -60,7 +60,8 @@ test('Только изменённое окно сохраняет положе
   const writes = () => page.evaluate(() => sessionStorage.writes ?? '')
   const home = page.locator('[data-id=home]')
   await page.click('nav [data-open=projects]')
-  await home.locator('.title').click({ position: { x: 250, y: 10 } })
+  await page.click('nav [data-open=home]')
+  await expect(home).toBeFocused()
   expect(await writes()).toBe('')
 
   const start = await bounds(home)

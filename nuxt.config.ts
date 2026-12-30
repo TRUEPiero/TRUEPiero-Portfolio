@@ -1,10 +1,19 @@
 const title = 'Владислав (TRUEPiero) — Программист · Developer OS'
 const description =
-  'Владислав (TRUEPiero) — программист. Изучите проекты, откройте терминал и проследите путь HTTP-запроса в DevLab.'
+  'Владислав (TRUEPiero) — программист. Изучите проекты, их архитектуру и стек технологий в интерактивном портфолио.'
+
+// Сохранённые окна не входят в реестр компонентов и типы приложения.
+const detachedWindows = ['LabWindow.vue', 'SystemMonitor.vue']
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-11-01',
   devtools: { enabled: false },
+  components: [{ path: '~/components', ignore: detachedWindows }],
+  typescript: {
+    appTsConfig: {
+      exclude: detachedWindows.map((file) => `../app/components/${file}`),
+    },
+  },
   css: ['~/assets/desktop.css'],
   app: {
     head: {

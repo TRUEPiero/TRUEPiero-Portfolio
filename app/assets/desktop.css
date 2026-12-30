@@ -115,8 +115,7 @@ nav button {
 kbd {
   opacity: 0.6;
 }
-.search-trigger,
-#pulse {
+.search-trigger {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -126,10 +125,6 @@ kbd {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
-}
-#pulse svg {
-  width: 21px;
-  fill: #58ffb4;
 }
 @media (min-width: 761px) {
   header time,
@@ -238,9 +233,9 @@ section[data-id='home'] {
   width: min(1080px, 76%);
   height: min(500px, 100%);
 }
-section[data-id='lab'] {
-  width: min(960px, 92%);
-  height: min(660px, 100%);
+section[data-id='projects'] {
+  width: min(1080px, 90%);
+  height: min(680px, 100%);
 }
 section.full {
   inset: 0 !important;
@@ -336,7 +331,6 @@ p {
   line-height: 1.65;
 }
 small,
-.mono,
 pre,
 #cmd,
 .dock-preview form input {
@@ -458,34 +452,6 @@ dialog p {
   border-radius: 12px;
   z-index: 8;
 }
-.diagram {
-  width: 100%;
-  display: block;
-  max-height: 282px;
-  margin: 14px auto;
-  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/16px 16px;
-}
-.diagram g {
-  cursor: pointer;
-}
-.diagram g:hover rect {
-  stroke: var(--text);
-}
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.grid pre {
-  max-height: 170px;
-  overflow: auto;
-}
-input[type='range'] {
-  accent-color: var(--mint);
-  padding: 0;
-  width: 100px;
-  vertical-align: middle;
-}
 @media (max-width: 760px), (pointer: coarse) and (max-width: 960px) and (max-height: 500px) {
   :root {
     --view-top: 0px;
@@ -499,8 +465,7 @@ input[type='range'] {
     --right: max(4px, env(safe-area-inset-right));
   }
   #desk > aside,
-  kbd,
-  #pulse {
+  kbd {
     display: none;
   }
   header {
@@ -569,11 +534,8 @@ input[type='range'] {
   .search-bar input {
     font-size: 16px;
   }
-  .hero,
-  .grid {
-    display: block;
-  }
   .hero {
+    display: block;
     padding: 0;
     height: auto;
   }
@@ -605,22 +567,8 @@ input[type='range'] {
   .content {
     padding: 15px;
   }
-  [data-id='lab'] .content {
-    container: mobile-lab / size;
-    padding: 8px;
-  }
-  .diagram-scroll {
-    max-width: 340px;
-    margin-inline: auto;
-  }
   .card {
     margin-bottom: 8px;
-  }
-  .diagram {
-    max-height: none;
-  }
-  .scroll {
-    overflow: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -667,16 +615,12 @@ section {
   container-type: inline-size;
 }
 @container (max-width:570px) {
-  .hero,
-  .grid {
+  .hero {
     display: block;
     height: auto;
   }
   .art {
     height: clamp(185px, 30svh, 275px);
-  }
-  .diagram {
-    max-height: none;
   }
 }
 @media print {

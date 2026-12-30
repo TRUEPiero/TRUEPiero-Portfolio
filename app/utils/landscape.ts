@@ -57,10 +57,25 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
   brush.scale(scale, scale)
   const rows = createMesh(width, height)
   const amplitude = Math.min(height * 0.038, 40)
-  const mint = brush.createLinearGradient(0, height * 0.2, 0, height)
-  mint.addColorStop(0, '#78ffdbcc')
-  mint.addColorStop(0.55, '#32edb88c')
-  mint.addColorStop(1, '#16c99052')
+  // Градиенты для двух обводок и узлов готовим один раз при смене размера.
+  const mint = brush.createLinearGradient(0, 0, 0, height)
+  mint.addColorStop(0.15, '#78ffdb8c')
+  mint.addColorStop(0.32, '#82ffdfcc')
+  mint.addColorStop(0.58, '#32edb86b')
+  mint.addColorStop(0.74, '#45f3bc94')
+  mint.addColorStop(1, '#16c99036')
+
+  const glow = brush.createLinearGradient(0, 0, 0, height)
+  glow.addColorStop(0.16, '#50ffd108')
+  glow.addColorStop(0.32, '#50ffd118')
+  glow.addColorStop(0.58, '#12dc9f06')
+  glow.addColorStop(0.74, '#12dc9f13')
+  glow.addColorStop(1, '#12dc9f03')
+
+  const highlights = brush.createLinearGradient(0, 0, 0, height)
+  highlights.addColorStop(0.2, '#c2ffefdb')
+  highlights.addColorStop(0.72, '#97ffe1f2')
+  highlights.addColorStop(1, '#70ffcf66')
   brush.lineJoin = 'round'
 
   const previousRow: Array<{ x: number; y: number }> = []
@@ -103,13 +118,13 @@ export function createLandscape(canvas: HTMLCanvasElement): DrawLandscape | unde
     }
 
     brush.clearRect(0, 0, width, height)
-    brush.strokeStyle = 'rgba(18, 220, 159, 0.055)'
+    brush.strokeStyle = glow
     brush.lineWidth = 4
     brush.stroke(mesh)
     brush.strokeStyle = mint
     brush.lineWidth = 0.75
     brush.stroke(mesh)
-    brush.fillStyle = '#97ffe1'
+    brush.fillStyle = highlights
     brush.fill(lights)
   }
 }

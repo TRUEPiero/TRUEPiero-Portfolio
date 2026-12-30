@@ -209,11 +209,12 @@ async function showCatalog() {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .heading h2 {
   margin: 0;
+  font: 700 24px/1.2 var(--mono);
 }
 
 .heading input {
@@ -222,12 +223,31 @@ async function showCatalog() {
   min-width: 0;
   padding: 8px 12px;
   font-size: 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--frame);
+}
+
+.heading input::placeholder {
+  color: var(--sub);
+  opacity: 1;
 }
 
 .filters {
   display: grid;
-  gap: 10px;
+  gap: 12px;
+}
+
+.filters button {
+  min-height: 40px;
+  padding-inline: 12px;
+  font-weight: 600;
+}
+
+.filters [aria-pressed='false'] {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.filters [aria-pressed='false']:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--mint);
 }
 
 .back::before {
@@ -242,7 +262,7 @@ async function showCatalog() {
 }
 
 .row {
-  gap: 6px;
+  gap: 8px;
 }
 
 .row > * {
@@ -261,6 +281,7 @@ async function showCatalog() {
 }
 
 .card {
+  --project-ink: color-mix(in srgb, var(--project-color) 30%, var(--text));
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -270,7 +291,7 @@ async function showCatalog() {
 
 .card:not(.expanded):is(:hover, :focus-within) {
   --preview-scale: 1.055;
-  border-color: color-mix(in srgb, var(--project-color) 72%, var(--frame));
+  border-color: color-mix(in srgb, var(--project-color) 52%, var(--frame));
   box-shadow: 0 6px 20px #0002;
 }
 
@@ -316,18 +337,22 @@ h3 {
 }
 
 .identity small {
-  font: 12px/1.5 var(--mono);
-  color: var(--sub);
+  display: block;
+  margin-top: 2px;
+  font: 13px/18px system-ui;
+  color: var(--project-ink);
 }
 
 .commit {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .summary p {
-  margin: 12px 0 16px;
+  margin: 12px 0;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.48;
 }
 
 .stack {
@@ -335,7 +360,7 @@ h3 {
   flex-wrap: wrap;
   gap: 5px;
   margin-top: auto;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .stack span {
@@ -343,7 +368,7 @@ h3 {
   align-items: center;
   gap: 5px;
   padding: 4px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--project-color) 18%, transparent);
   border-radius: 5px;
   background: var(--bg);
   font: 12px/1.3 var(--mono);
@@ -364,12 +389,20 @@ h3 {
 .actions .details {
   margin-right: auto;
   padding-inline: 10px;
-  background: var(--mint);
-  color: var(--primary-text);
+  background: color-mix(in srgb, var(--project-color) 12%, var(--card));
+  color: var(--project-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-color) 50%, var(--frame));
   font-weight: 700;
 }
 
-.actions > :not(.details):hover {
+.actions .details:is(:hover, :focus-visible) {
+  background: var(--mint);
+  color: var(--primary-text);
+  box-shadow: none;
+  filter: none;
+}
+
+.actions > :not(.details):is(:hover, :focus-visible) {
   color: var(--mint);
   box-shadow: none;
   filter: none;
